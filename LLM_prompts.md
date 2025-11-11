@@ -57,6 +57,8 @@ Use the followings column variation as input....
 * eco-image
 * maintenance risk
 
+**note: we probably should add a "n/a" category**
+
 The output should looks as follows:
 
 ## Simple
