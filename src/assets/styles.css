@@ -1,0 +1,83 @@
+body {
+    margin: 0;
+}
+
+.app-container {
+    display: flex;
+    height: 100vh;
+}
+
+.sidebar {
+    width: 22%;
+    background-color: #1e1e3f;
+    color: #f9d85e;
+    padding: 25px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.logo {
+    text-align: center;
+    font-weight: 700;
+}
+
+.divider {
+    border-top: 1px solid #f9d85e44;
+    margin: 15px 0;
+}
+
+.filter-header-label {
+    margin-top: 10px;
+    color: #1e1e3f;
+}
+
+.filter-label {
+    margin-top: 10px;
+    color: #1e1e3f;
+}
+
+.explore-btn {
+    margin-top: 15px;
+    color: #1e1e3f !important;
+}
+
+.main-content {
+    flex-grow: 1;
+    background-color: #f4f6f9;
+    padding: 20px;
+    overflow-y: auto;
+}
+
+.top-sliders {
+    background-color: white;
+    border-radius: 15px;
+    padding: 20px;
+    margin-bottom: 15px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+}
+
+.summary-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    background-color: white;
+    border-radius: 15px;
+    padding: 15px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+    gap: 10px;
+}
+
+.graph-row {
+    margin-bottom: 15px;
+}
+
+.bottom-row {
+    border-radius: 15px;
+}
+
+.graph {
+    border-radius: 15px;
+    background-color: white;
+    margin: 15px;
+    height: 15%;
+}
