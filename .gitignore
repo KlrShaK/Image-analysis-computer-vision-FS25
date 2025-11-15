@@ -38,3 +38,6 @@ next-env.d.ts
 # customly added by @Alex
 .vscode/
 dataset/
+
+# customly added by @Andy
+*.pyc
