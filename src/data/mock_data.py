@@ -12,6 +12,7 @@ def generate_mock_data(n=200):
         "Family Friendliness": np.random.randint(1, 6, n),
         "Long-Trip Comfort": np.random.randint(1, 6, n),
         "Maintenance Risk": np.random.randint(1, 6, n),
+        "LLM Confidence": np.round(np.random.uniform(0.4, 1.0, n), 2),
         "State": np.random.choice(
             ["CA", "TX", "FL", "NY", "WA", "IL", "CO", "NV", "AZ", "NC"], n
         ),
