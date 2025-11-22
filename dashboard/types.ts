@@ -5,6 +5,13 @@ export interface LifestyleAttributes {
   familyFriendliness: number; // 0-100
   ecoImage: number; // 0-100
   maintenanceRisk: number; // 0-100 (Higher is riskier)
+  
+  // Optional sub-attributes from LLM schema
+  familyFriendlinessNhtsa?: number;
+  ecoImageCo2?: number;
+  ecoImageMileage?: number;
+  maintenanceRiskCosts?: number;
+  maintenanceRiskLifeExpectancy?: number;
 }
 
 export interface AttributeConfidence {
@@ -37,6 +44,10 @@ export interface Car {
   long: number;
   state: string; // Added for map context
   url: string;
+  
+  // meta flags
+  dataSource: 'ground_truth' | 'synthetic'; // Real CSV data vs Runtime fill
+  isEnriched: boolean; // True if lifestyle attributes came from CSV, False if runtime generated
 }
 
 export enum DashboardView {

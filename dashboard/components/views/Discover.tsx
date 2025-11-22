@@ -1,3 +1,4 @@
+
 import React, { useState, useMemo } from 'react';
 import { Car } from '../../types';
 import { Map as MapIcon, List, BarChart2, Search, CheckSquare, Square, EyeOff, ArrowUp, ArrowDown, ChevronsUpDown } from 'lucide-react';
@@ -109,11 +110,13 @@ export const Discover: React.FC<DiscoverProps> = ({
   const getCategoryColor = (category: string, index: number) => {
     if (colorBy === 'paint_color') {
         const lower = category.toLowerCase();
-        // Exact match or substring match logic for common car colors
         if (paintColorMap[lower]) return paintColorMap[lower];
         const key = Object.keys(paintColorMap).find(k => lower.includes(k));
         if (key) return paintColorMap[key];
-        return '#94a3b8'; // Default grey for unknown paint
+        return '#94a3b8'; 
+    }
+    if (colorBy === 'dataSource') {
+        return category === 'ground_truth' ? '#2563eb' : '#94a3b8';
     }
     return palette[index % palette.length];
   };
@@ -263,19 +266,24 @@ export const Discover: React.FC<DiscoverProps> = ({
               <div className="flex items-center gap-1">
                 <span className="text-[10px] font-bold text-slate-400 uppercase">X</span>
                 <select value={xAxis} onChange={(e) => setXAxis(e.target.value)} className="text-[10px] border border-slate-300 rounded px-1 py-0.5 bg-white max-w-[100px]">
-                  <optgroup label="Basic Specs">
+                  <optgroup label="Ground Truth">
                     <option value="price">Price</option>
                     <option value="year">Year</option>
                     <option value="odometer">Odometer</option>
                   </optgroup>
-                  <optgroup label="Lifestyle Fit">
+                  <optgroup label="LLM Enriched">
                     <option value="lifestyle.urbanPracticality">Urban Practicality</option>
                     <option value="lifestyle.longTripComfort">Long Trip Comfort</option>
                     <option value="lifestyle.familyFriendliness">Family Friendliness</option>
                     <option value="lifestyle.ecoImage">Eco Image</option>
                     <option value="lifestyle.maintenanceRisk">Maintenance Risk</option>
+                    <option value="lifestyle.familyFriendlinessNhtsa">NHTSA Score</option>
+                    <option value="lifestyle.ecoImageCo2">CO2 Footprint</option>
+                    <option value="lifestyle.ecoImageMileage">Est. Mileage</option>
+                    <option value="lifestyle.maintenanceRiskCosts">Maint. Costs</option>
+                    <option value="lifestyle.maintenanceRiskLifeExpectancy">Life Expectancy</option>
                   </optgroup>
-                  <optgroup label="LLM Confidence">
+                  <optgroup label="Confidence">
                     <option value="confidence.urbanPracticality">Conf. Urban</option>
                     <option value="confidence.longTripComfort">Conf. Comfort</option>
                     <option value="confidence.familyFriendliness">Conf. Family</option>
@@ -293,19 +301,24 @@ export const Discover: React.FC<DiscoverProps> = ({
               <div className="flex items-center gap-1">
                 <span className="text-[10px] font-bold text-slate-400 uppercase">Y</span>
                 <select value={yAxis} onChange={(e) => setYAxis(e.target.value)} className="text-[10px] border border-slate-300 rounded px-1 py-0.5 bg-white max-w-[100px]">
-                  <optgroup label="Basic Specs">
+                  <optgroup label="Ground Truth">
                     <option value="price">Price</option>
                     <option value="year">Year</option>
                     <option value="odometer">Odometer</option>
                   </optgroup>
-                  <optgroup label="Lifestyle Fit">
+                  <optgroup label="LLM Enriched">
                     <option value="lifestyle.urbanPracticality">Urban Practicality</option>
                     <option value="lifestyle.longTripComfort">Long Trip Comfort</option>
                     <option value="lifestyle.familyFriendliness">Family Friendliness</option>
                     <option value="lifestyle.ecoImage">Eco Image</option>
                     <option value="lifestyle.maintenanceRisk">Maintenance Risk</option>
+                    <option value="lifestyle.familyFriendlinessNhtsa">NHTSA Score</option>
+                    <option value="lifestyle.ecoImageCo2">CO2 Footprint</option>
+                    <option value="lifestyle.ecoImageMileage">Est. Mileage</option>
+                    <option value="lifestyle.maintenanceRiskCosts">Maint. Costs</option>
+                    <option value="lifestyle.maintenanceRiskLifeExpectancy">Life Expectancy</option>
                   </optgroup>
-                  <optgroup label="LLM Confidence">
+                  <optgroup label="Confidence">
                     <option value="confidence.urbanPracticality">Conf. Urban</option>
                     <option value="confidence.longTripComfort">Conf. Comfort</option>
                     <option value="confidence.familyFriendliness">Conf. Family</option>
@@ -326,6 +339,7 @@ export const Discover: React.FC<DiscoverProps> = ({
             <span className="text-[10px] font-bold text-slate-400 uppercase">Color</span>
             <select value={colorBy} onChange={(e) => setColorBy(e.target.value)} className="text-[10px] border border-slate-300 rounded px-1 py-0.5 bg-white max-w-[100px]">
               <option value="type">Type</option>
+              <option value="dataSource">Data Source</option>
               <option value="manufacturer">Manufacturer</option>
               <option value="fuel">Fuel</option>
               <option value="transmission">Transmission</option>
@@ -535,22 +549,26 @@ export const Discover: React.FC<DiscoverProps> = ({
                  <g>
                     {filteredCars.map(car => {
                        const { x, y } = project(car.lat, car.long);
-                       // Filter out points outside bounds (AK, HI, or bad data)
                        if (x < 0 || x > width || y < 0 || y > height) return null;
 
                        const isSelected = globalSelection.includes(car.id);
                        const isDimmed = globalSelection.length > 0 && !isSelected;
+                       
+                       // Matching Scatter plot styles:
+                       // Radius: 4 (normal), 6 (selected)
+                       // Opacity: 0.8 (normal), 0.1 (dimmed)
+                       // Stroke: #94a3b8 (normal), #1e40af (selected)
                        
                        return (
                           <circle 
                              key={car.id}
                              cx={x}
                              cy={y}
-                             r={isSelected ? 6 : 4} // Matched to Scatter default ~4-5
+                             r={isSelected ? 6 : 4} 
                              fill={getPointColor(car)}
-                             fillOpacity={isDimmed ? 0.1 : 0.8} // Matched to Scatter
-                             stroke={isSelected ? '#1e40af' : '#94a3b8'} // Matched to Scatter
-                             strokeWidth={isSelected ? 2 : 1} // Matched to Scatter
+                             fillOpacity={isDimmed ? 0.1 : 0.8} 
+                             stroke={isSelected ? '#1e40af' : '#94a3b8'} 
+                             strokeWidth={isSelected ? 2 : 1} 
                              className="cursor-pointer transition-all hover:r-6 hover:fill-opacity-100"
                              onClick={(e) => {
                                  e.stopPropagation();
@@ -579,7 +597,7 @@ export const Discover: React.FC<DiscoverProps> = ({
                                 border: isWhite ? '1px solid #cbd5e1' : 'none'
                             }}
                         />
-                        <span className="capitalize truncate max-w-[100px]">{cat}</span>
+                        <span className="capitalize truncate max-w-[100px]">{cat.replace('_', ' ')}</span>
                     </div>
                  );
              })}
@@ -597,7 +615,6 @@ export const Discover: React.FC<DiscoverProps> = ({
 
     const legendPayload = uniqueCategories.map((cat, i) => {
         const color = getCategoryColor(cat, i);
-        // If it's white, give the legend item a border so it's visible
         const isWhite = color.toLowerCase() === '#f8fafc' || color.toLowerCase() === '#ffffff';
         return {
             value: cat,
@@ -611,7 +628,6 @@ export const Discover: React.FC<DiscoverProps> = ({
     const getPointColor = (entry: any) => {
          const val = getValue(entry, colorBy);
          const valStr = val !== undefined && val !== null ? String(val) : 'Unknown';
-         // Find color from generated payload to ensure consistency
          const payloadItem = legendPayload.find(p => p.value === valStr);
          return payloadItem ? payloadItem.color : '#cbd5e1';
     };
@@ -657,7 +673,7 @@ export const Discover: React.FC<DiscoverProps> = ({
                                         className="w-2 h-2 rounded-full border border-slate-200" 
                                         style={{backgroundColor: getPointColor(d)}}
                                     ></div>
-                                    <span className="capitalize">{String(getValue(d, colorBy))}</span>
+                                    <span className="capitalize">{String(getValue(d, colorBy)).replace('_', ' ')}</span>
                                 </div>
                             </div>
                         );
@@ -680,7 +696,7 @@ export const Discover: React.FC<DiscoverProps> = ({
                                         border: entry.stroke !== 'none' ? `1px solid ${entry.stroke}` : 'none'
                                     }}
                                 />
-                                <span className="text-slate-600 font-medium capitalize">{entry.value}</span>
+                                <span className="text-slate-600 font-medium capitalize">{entry.value.replace('_', ' ')}</span>
                             </div>
                         ))}
                     </div>
@@ -696,7 +712,6 @@ export const Discover: React.FC<DiscoverProps> = ({
                       key={`cell-${index}`} 
                       fill={getPointColor(entry)} 
                       fillOpacity={isDimmed ? 0.1 : 0.8} 
-                      // Add default stroke to all points so light colors (white, silver) are visible against white bg
                       stroke={isSelected ? '#1e40af' : '#94a3b8'}
                       strokeWidth={isSelected ? 2 : 1}
                    />

@@ -157,7 +157,7 @@ const getEmbedding = (type: string): [number, number] => {
   ];
 }
 
-const enrichCar = (rawCar: any, index: number, enrichedDataAvailable: boolean): Car => {
+const enrichCar = (rawCar: any, index: number, isRealCsvData: boolean): Car => {
   // Ensure numbers are numbers
   const price = Number(rawCar.price);
   const year = Number(rawCar.year);
@@ -166,10 +166,11 @@ const enrichCar = (rawCar: any, index: number, enrichedDataAvailable: boolean): 
   const type = rawCar.type || 'unknown';
   
   let lifestyleData: { lifestyle: LifestyleAttributes, confidence: AttributeConfidence };
+  let isEnriched = false;
 
-  // Fallback Logic: Check if columns exist and are not NaN
-  // Columns expected: urban_practicality, long_trip_comfort, etc. or camelCase
-  // We check normalized versions
+  // MAPPING LOGIC: We check for the specific schema names provided
+  // urban_practicality_dist, long_trip_comfort_dist, etc.
+  
   const getVal = (keys: string[]) => {
     for (const k of keys) {
       if (rawCar[k] !== undefined && rawCar[k] !== '' && !isNaN(Number(rawCar[k]))) {
@@ -179,23 +180,38 @@ const enrichCar = (rawCar: any, index: number, enrichedDataAvailable: boolean): 
     return null;
   };
 
-  const up = getVal(['urbanPracticality', 'urban_practicality']);
-  const ltc = getVal(['longTripComfort', 'long_trip_comfort']);
-  const ff = getVal(['familyFriendliness', 'family_friendliness']);
-  const ei = getVal(['ecoImage', 'eco_image']);
-  const mr = getVal(['maintenanceRisk', 'maintenance_risk']);
+  // Check specifically for the CSV columns defined in the prompt
+  const up = getVal(['urban_practicality_dist', 'urbanPracticality']);
+  const ltc = getVal(['long_trip_comfort_dist', 'longTripComfort']);
+  const ff = getVal(['family_friendliness_dist', 'familyFriendliness']);
+  const ei = getVal(['eco_image_dist', 'ecoImage']);
+  const mr = getVal(['maintenance_risk_dist', 'maintenanceRisk']);
+  
+  // Sub attributes (Optional)
+  const ff_nhtsa = getVal(['family_friendliness_nhtsa']);
+  const ei_co2 = getVal(['eco_image_co2']);
+  const ei_mil = getVal(['eco_image_mileage']);
+  const mr_costs = getVal(['maintenance_risk_costs']);
+  const mr_life = getVal(['maintenance_risk_life_expectancy']);
 
-  if (enrichedDataAvailable && up !== null && ltc !== null && ff !== null && ei !== null && mr !== null) {
+  if (up !== null && ltc !== null && ff !== null && ei !== null && mr !== null) {
+    // DATA IS PRESENT IN CSV (LLM DATA)
+    isEnriched = true;
     lifestyleData = {
       lifestyle: {
         urbanPracticality: up,
         longTripComfort: ltc,
         familyFriendliness: ff,
         ecoImage: ei,
-        maintenanceRisk: mr
+        maintenanceRisk: mr,
+        familyFriendlinessNhtsa: ff_nhtsa !== null ? ff_nhtsa : undefined,
+        ecoImageCo2: ei_co2 !== null ? ei_co2 : undefined,
+        ecoImageMileage: ei_mil !== null ? ei_mil : undefined,
+        maintenanceRiskCosts: mr_costs !== null ? mr_costs : undefined,
+        maintenanceRiskLifeExpectancy: mr_life !== null ? mr_life : undefined
       },
       confidence: {
-        // If confidence columns aren't in CSV, we simulate high confidence for existing data
+        // If CSV doesn't have explicit confidence columns, assume high confidence for enriched data
         urbanPracticality: 0.95,
         longTripComfort: 0.95,
         familyFriendliness: 0.95,
@@ -204,7 +220,8 @@ const enrichCar = (rawCar: any, index: number, enrichedDataAvailable: boolean): 
       }
     };
   } else {
-    // Use fallback random generation
+    // DATA MISSING IN CSV -> GENERATE RANDOMLY AT RUNTIME
+    isEnriched = false;
     lifestyleData = getBiasedLifestyle(type, manuf);
   }
 
@@ -247,7 +264,9 @@ const enrichCar = (rawCar: any, index: number, enrichedDataAvailable: boolean): 
     lat: Number(rawCar.lat) || 39.8283,
     long: Number(rawCar.long) || -98.5795,
     state: rawCar.state || 'us',
-    url: rawCar.url || '#'
+    url: rawCar.url || '#',
+    dataSource: isRealCsvData ? 'ground_truth' : 'synthetic',
+    isEnriched: isEnriched
   };
 }
 
@@ -257,24 +276,12 @@ export const fetchCars = async (totalCount: number = 1000): Promise<Car[]> => {
     const csvText = await response.text();
     const parsedData = parseCSV(csvText);
     
-    // Check if we have enriched columns in the first row (if it exists)
-    let enrichedDataAvailable = false;
-    if (parsedData.length > 0) {
-      const sample = parsedData[0];
-      // Check for at least one key specific to enriched data
-      if (
-          (sample.urban_practicality !== undefined) || 
-          (sample.urbanPracticality !== undefined)
-      ) {
-        enrichedDataAvailable = true;
-      }
-    }
-
-    const realCars: Car[] = parsedData.map((raw, i) => enrichCar(raw, i, enrichedDataAvailable));
+    // Process the "Real" cars from CSV
+    const realCars: Car[] = parsedData.map((raw, i) => enrichCar(raw, i, true));
     
-    // Generate remaining cars to hit totalCount
-    // The user specified "we have 1000 cars", so if the CSV is smaller, we fill the rest.
+    // Generate remaining cars to hit totalCount if CSV is small
     const remainingCount = totalCount - realCars.length;
+    
     if (remainingCount <= 0) {
         return realCars.slice(0, totalCount);
     }
@@ -297,7 +304,7 @@ export const fetchCars = async (totalCount: number = 1000): Promise<Car[]> => {
             state: city.state,
             description: `A reliable ${type} generated for the dataset.`
         };
-        // Synthetic cars always use fallback (random generation) for lifestyle
+        // Synthetic cars are strictly NOT 'ground_truth' source
         return enrichCar(syntheticRaw, index + realCars.length, false);
     });
 
