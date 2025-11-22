@@ -1,0 +1,5 @@
+{
+  "name": "Lifestyle Fit Auto Dashboard",
+  "description": "A visual analytics dashboard for Craigslist car data, enriched with LLM-generated lifestyle attributes.",
+  "requestFramePermissions": []
+}

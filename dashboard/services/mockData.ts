@@ -1,0 +1,310 @@
+
+import { Car, LifestyleAttributes, AttributeConfidence } from '../types';
+
+const MANUFACTURERS = ['ford', 'chevrolet', 'toyota', 'honda', 'nissan', 'jeep', 'ram', 'bmw', 'mercedes-benz', 'subaru'];
+const TYPES = ['sedan', 'SUV', 'pickup', 'truck', 'coupe', 'hatchback', 'wagon', 'van'];
+const COLORS = ['white', 'black', 'silver', 'red', 'blue', 'grey'];
+
+// Major US Cities for realistic map clusters (fallback if lat/long missing)
+const US_CITIES = [
+  { state: 'NY', lat: 40.7128, long: -74.0060 }, // New York
+  { state: 'CA', lat: 34.0522, long: -118.2437 }, // Los Angeles
+  { state: 'IL', lat: 41.8781, long: -87.6298 }, // Chicago
+  { state: 'TX', lat: 29.7604, long: -95.3698 }, // Houston
+  { state: 'AZ', lat: 33.4484, long: -112.0740 }, // Phoenix
+  { state: 'PA', lat: 39.9526, long: -75.1652 }, // Philadelphia
+  { state: 'TX', lat: 29.4241, long: -98.4936 }, // San Antonio
+  { state: 'CA', lat: 32.7157, long: -117.1611 }, // San Diego
+  { state: 'TX', lat: 32.7767, long: -96.7970 }, // Dallas
+  { state: 'CA', lat: 37.3382, long: -121.8863 }, // San Jose
+  { state: 'TX', lat: 30.2672, long: -97.7431 }, // Austin
+  { state: 'FL', lat: 30.3322, long: -81.6557 }, // Jacksonville
+  { state: 'CA', lat: 37.7749, long: -122.4194 }, // San Francisco
+  { state: 'OH', lat: 39.9612, long: -82.9988 }, // Columbus
+  { state: 'WA', lat: 47.6062, long: -122.3321 }, // Seattle
+  { state: 'CO', lat: 39.7392, long: -104.9903 }, // Denver
+  { state: 'DC', lat: 38.9072, long: -77.0369 }, // Washington
+  { state: 'MA', lat: 42.3601, long: -71.0589 }, // Boston
+  { state: 'TN', lat: 36.1627, long: -86.7816 }, // Nashville
+  { state: 'MI', lat: 42.3314, long: -83.0458 }, // Detroit
+  { state: 'OR', lat: 45.5152, long: -122.6784 }, // Portland
+  { state: 'FL', lat: 25.7617, long: -80.1918 }, // Miami
+  { state: 'GA', lat: 33.7490, long: -84.3880 }, // Atlanta
+];
+
+// Simple CSV Parser
+const parseCSV = (csv: string): any[] => {
+  const lines = csv.split('\n').filter(l => l.trim());
+  if (lines.length === 0) return [];
+
+  const headers = lines[0].split(',').map(h => h.trim().replace(/^"|"$/g, ''));
+  const data = [];
+
+  for (let i = 1; i < lines.length; i++) {
+    const row: string[] = [];
+    let inQuote = false;
+    let currentVal = '';
+    for (let char of lines[i]) {
+      if (char === '"') {
+        inQuote = !inQuote;
+      } else if (char === ',' && !inQuote) {
+        row.push(currentVal);
+        currentVal = '';
+      } else {
+        currentVal += char;
+      }
+    }
+    row.push(currentVal);
+
+    if (row.length === headers.length) {
+      const obj: any = {};
+      headers.forEach((h, idx) => {
+        obj[h] = row[idx]?.trim().replace(/^"|"$/g, '');
+      });
+      data.push(obj);
+    }
+  }
+  return data;
+};
+
+const generateRandom = (min: number, max: number) => Math.floor(Math.random() * (max - min + 1)) + min;
+
+// Helper to bias lifestyle scores based on car type (Fallback Logic)
+const getBiasedLifestyle = (type: string, manufacturer: string): { lifestyle: LifestyleAttributes, confidence: AttributeConfidence } => {
+  const base = {
+    urbanPracticality: 50,
+    longTripComfort: 50,
+    familyFriendliness: 50,
+    ecoImage: 50,
+    maintenanceRisk: 50
+  };
+
+  // Type bias (Scale 0-100)
+  if (['sedan', 'hatchback'].includes(type)) {
+    base.urbanPracticality += 30;
+    base.ecoImage += 20;
+    base.longTripComfort += 10;
+  }
+  if (['pickup', 'truck'].includes(type)) {
+    base.urbanPracticality -= 30;
+    base.ecoImage -= 30;
+    base.maintenanceRisk += 10;
+    base.longTripComfort += 20;
+  }
+  if (['SUV', 'van', 'mini-van', 'offroad'].includes(type)) {
+    base.familyFriendliness += 40;
+    base.longTripComfort += 30;
+    base.urbanPracticality -= 10;
+  }
+  if (manufacturer === 'jeep') {
+    base.urbanPracticality -= 10;
+    base.maintenanceRisk += 20;
+  }
+  if (manufacturer === 'toyota' || manufacturer === 'honda') {
+    base.maintenanceRisk -= 30;
+  }
+  if (manufacturer === 'bmw' || manufacturer === 'mercedes-benz') {
+    base.maintenanceRisk += 30;
+    base.longTripComfort += 20;
+    base.ecoImage -= 10;
+  }
+
+  // Add noise
+  const noise = () => Math.random() * 20 - 10;
+  
+  const finalLifestyle = {
+    urbanPracticality: Math.min(100, Math.max(0, base.urbanPracticality + noise())),
+    longTripComfort: Math.min(100, Math.max(0, base.longTripComfort + noise())),
+    familyFriendliness: Math.min(100, Math.max(0, base.familyFriendliness + noise())),
+    ecoImage: Math.min(100, Math.max(0, base.ecoImage + noise())),
+    maintenanceRisk: Math.min(100, Math.max(0, base.maintenanceRisk + noise())),
+  };
+
+  // Simulate LLM confidence (usually high for common cars, lower for unique ones)
+  const confidenceBase = 0.85 + (Math.random() * 0.14);
+  
+  return {
+    lifestyle: finalLifestyle,
+    confidence: {
+      urbanPracticality: Math.min(0.99, confidenceBase + (Math.random() * 0.05 - 0.025)),
+      longTripComfort: Math.min(0.99, confidenceBase + (Math.random() * 0.05 - 0.025)),
+      familyFriendliness: Math.min(0.99, confidenceBase + (Math.random() * 0.05 - 0.025)),
+      ecoImage: Math.min(0.99, confidenceBase + (Math.random() * 0.05 - 0.025)),
+      maintenanceRisk: Math.min(0.99, confidenceBase - 0.1),
+    }
+  };
+};
+
+// Generate embedding coordinates (mock t-SNE/UMAP)
+const getEmbedding = (type: string): [number, number] => {
+  const centers: Record<string, [number, number]> = {
+    'sedan': [10, 10],
+    'SUV': [-10, 10],
+    'pickup': [-10, -10],
+    'truck': [-12, -12],
+    'hatchback': [12, 8],
+    'coupe': [8, -5],
+    'van': [-5, 15],
+    'mini-van': [-5, 15],
+    'wagon': [5, 12],
+    'offroad': [-8, 5]
+  };
+  
+  const center = centers[type] || [0, 0];
+  return [
+    center[0] + (Math.random() * 6 - 3),
+    center[1] + (Math.random() * 6 - 3)
+  ];
+}
+
+const enrichCar = (rawCar: any, index: number, enrichedDataAvailable: boolean): Car => {
+  // Ensure numbers are numbers
+  const price = Number(rawCar.price);
+  const year = Number(rawCar.year);
+  const odometer = Number(rawCar.odometer);
+  const manuf = rawCar.manufacturer || 'unknown';
+  const type = rawCar.type || 'unknown';
+  
+  let lifestyleData: { lifestyle: LifestyleAttributes, confidence: AttributeConfidence };
+
+  // Fallback Logic: Check if columns exist and are not NaN
+  // Columns expected: urban_practicality, long_trip_comfort, etc. or camelCase
+  // We check normalized versions
+  const getVal = (keys: string[]) => {
+    for (const k of keys) {
+      if (rawCar[k] !== undefined && rawCar[k] !== '' && !isNaN(Number(rawCar[k]))) {
+        return Number(rawCar[k]);
+      }
+    }
+    return null;
+  };
+
+  const up = getVal(['urbanPracticality', 'urban_practicality']);
+  const ltc = getVal(['longTripComfort', 'long_trip_comfort']);
+  const ff = getVal(['familyFriendliness', 'family_friendliness']);
+  const ei = getVal(['ecoImage', 'eco_image']);
+  const mr = getVal(['maintenanceRisk', 'maintenance_risk']);
+
+  if (enrichedDataAvailable && up !== null && ltc !== null && ff !== null && ei !== null && mr !== null) {
+    lifestyleData = {
+      lifestyle: {
+        urbanPracticality: up,
+        longTripComfort: ltc,
+        familyFriendliness: ff,
+        ecoImage: ei,
+        maintenanceRisk: mr
+      },
+      confidence: {
+        // If confidence columns aren't in CSV, we simulate high confidence for existing data
+        urbanPracticality: 0.95,
+        longTripComfort: 0.95,
+        familyFriendliness: 0.95,
+        ecoImage: 0.95,
+        maintenanceRisk: 0.95
+      }
+    };
+  } else {
+    // Use fallback random generation
+    lifestyleData = getBiasedLifestyle(type, manuf);
+  }
+
+  const { lifestyle, confidence } = lifestyleData;
+
+  const embedding = getEmbedding(type);
+  const clusterGroup = TYPES.indexOf(type);
+
+  // PCA Calculations
+  const normPrice = (price - 5000) / 50000;
+  const normYear = (year - 2005) / 18;
+  const normOdo = (odometer - 5000) / 195000;
+  const pca1 = (normPrice * 0.5) + (normYear * 0.4) - (normOdo * 0.3);
+  
+  const normUrban = (lifestyle.urbanPracticality) / 100;
+  const normEco = (lifestyle.ecoImage) / 100;
+  const pca2 = (normUrban * 0.6) + (normEco * 0.4);
+
+  return {
+    id: rawCar.id || `generated-${index}`,
+    year: year,
+    manufacturer: manuf,
+    model: rawCar.model || `${manuf} ${type}`,
+    price: price,
+    odometer: odometer,
+    fuel: rawCar.fuel || 'gas',
+    transmission: rawCar.transmission || 'automatic',
+    type: type,
+    paint_color: rawCar.paint_color || COLORS[Math.floor(Math.random() * COLORS.length)],
+    image_url: rawCar.image_url || `https://picsum.photos/300/200?random=${index}`,
+    description: rawCar.description || '',
+    lifestyle,
+    confidence,
+    clusterGroup,
+    embedding,
+    pcaFeatures: {
+        component1: pca1 * 10,
+        component2: pca2 * 10
+    },
+    lat: Number(rawCar.lat) || 39.8283,
+    long: Number(rawCar.long) || -98.5795,
+    state: rawCar.state || 'us',
+    url: rawCar.url || '#'
+  };
+}
+
+export const fetchCars = async (totalCount: number = 1000): Promise<Car[]> => {
+  try {
+    const response = await fetch('/data.csv');
+    const csvText = await response.text();
+    const parsedData = parseCSV(csvText);
+    
+    // Check if we have enriched columns in the first row (if it exists)
+    let enrichedDataAvailable = false;
+    if (parsedData.length > 0) {
+      const sample = parsedData[0];
+      // Check for at least one key specific to enriched data
+      if (
+          (sample.urban_practicality !== undefined) || 
+          (sample.urbanPracticality !== undefined)
+      ) {
+        enrichedDataAvailable = true;
+      }
+    }
+
+    const realCars: Car[] = parsedData.map((raw, i) => enrichCar(raw, i, enrichedDataAvailable));
+    
+    // Generate remaining cars to hit totalCount
+    // The user specified "we have 1000 cars", so if the CSV is smaller, we fill the rest.
+    const remainingCount = totalCount - realCars.length;
+    if (remainingCount <= 0) {
+        return realCars.slice(0, totalCount);
+    }
+
+    const generatedCars: Car[] = Array.from({ length: remainingCount }).map((_, index) => {
+        const manuf = MANUFACTURERS[Math.floor(Math.random() * MANUFACTURERS.length)];
+        const type = TYPES[Math.floor(Math.random() * TYPES.length)];
+        const city = US_CITIES[Math.floor(Math.random() * US_CITIES.length)];
+        
+        const syntheticRaw = {
+            id: `gen-${index}`,
+            price: generateRandom(5000, 55000),
+            year: generateRandom(2005, 2023),
+            manufacturer: manuf,
+            model: `${manuf} ${type} ${generateRandom(100, 900)}`,
+            odometer: generateRandom(5000, 200000),
+            type: type,
+            lat: city.lat + (Math.random() * 1.5 - 0.75),
+            long: city.long + (Math.random() * 1.5 - 0.75),
+            state: city.state,
+            description: `A reliable ${type} generated for the dataset.`
+        };
+        // Synthetic cars always use fallback (random generation) for lifestyle
+        return enrichCar(syntheticRaw, index + realCars.length, false);
+    });
+
+    return [...realCars, ...generatedCars];
+
+  } catch (error) {
+    console.error("Failed to load cars data", error);
+    return [];
+  }
+};
