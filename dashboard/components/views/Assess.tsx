@@ -9,13 +9,13 @@ interface AssessProps {
   compareCars: Car[];
 }
 
-export const Assess: React.FC<AssessProps> = ({ cars, globalSelection, compareCars }) => {
-  const [attribute, setAttribute] = useState<keyof Car['lifestyle']>('urbanPracticality');
+export const Assess = ({ cars, globalSelection, compareCars }: AssessProps) => {
+  const [attribute, setAttribute] = useState('urbanPracticality' as keyof Car['lifestyle']);
   const colors = ['#3b82f6', '#ec4899', '#10b981', '#f59e0b', '#8b5cf6', '#ef4444', '#6366f1'];
 
   const data = cars.map(car => {
     const compareIndex = compareCars.findIndex(c => c.id === car.id);
-    let assignedColor = null;
+   let assignedColor: string | null = null;
     if (compareIndex !== -1) {
         assignedColor = colors[compareIndex % colors.length];
     }

@@ -11,27 +11,27 @@ interface FilterOptions {
 
 interface FilterPanelProps {
   filters: FilterState;
-  setFilters: React.Dispatch<React.SetStateAction<FilterState>>;
+  setFilters: (value: any) => void;
   totalCount: number;
   shownCount: number;
   selectedCount: number;
   filterOptions: FilterOptions;
 }
 
-export const FilterPanel: React.FC<FilterPanelProps> = ({ 
+export const FilterPanel = ({ 
   filters, 
   setFilters, 
   totalCount, 
   shownCount, 
   selectedCount,
   filterOptions
-}) => {
+}: FilterPanelProps) => {
   const [manufSearch, setManufSearch] = useState('');
 
   const handleManufChange = (m: string) => {
-    setFilters(prev => {
+    setFilters((prev: any) => {
       if (prev.manufacturers.includes(m)) {
-        return { ...prev, manufacturers: prev.manufacturers.filter(i => i !== m) };
+        return { ...prev, manufacturers: prev.manufacturers.filter((i: string) => i !== m) };
       } else {
         return { ...prev, manufacturers: [...prev.manufacturers, m] };
       }
@@ -186,6 +186,16 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
             <RotateCcw size={12} />
             Reset Filters
         </button>
+      </div>
+
+      {/* Group Members Footer */}
+      <div className="p-4 border-t border-slate-200 shrink-0 bg-slate-100 text-[10px] text-slate-500">
+        <div className="font-bold uppercase tracking-wider mb-1.5">Group Members</div>
+        <div className="space-y-0.5">
+            <div>21-171-905 | Alexandru Schneider</div>
+            <div>01-924-695 | Andreas Daniel Hüsler</div>
+            <div>24-744-856 | Shaurya Kishore Panwar</div>
+        </div>
       </div>
     </div>
   );

@@ -2,11 +2,11 @@
 import { GoogleGenAI } from "@google/genai";
 import { Car } from "../types";
 
-const apiKey = process.env.API_KEY || ''; 
+const apiKey = import.meta.env.VITE_API_KEY || '';
 // In a real app, we would handle the missing key gracefully in UI.
 // For this demo, we assume it's present or we mock the response if empty in a try/catch block (UI side).
 
-let ai: GoogleGenAI | null = null;
+let ai: any = null;
 
 if (apiKey) {
   ai = new GoogleGenAI({ apiKey });

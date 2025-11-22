@@ -1,3 +1,4 @@
+
 import React, { useState } from 'react';
 import { Car } from '../../types';
 import { ResponsiveContainer, ScatterChart, Scatter, XAxis, YAxis, Tooltip, CartesianGrid, Label, Cell, ReferenceArea } from 'recharts';
@@ -9,11 +10,11 @@ interface ExploreProps {
   setGlobalSelection: (ids: string[]) => void;
 }
 
-export const Explore: React.FC<ExploreProps> = ({ cars, globalSelection, setGlobalSelection }) => {
-  const [refAreaLeft, setRefAreaLeft] = useState<string | number | null>(null);
-  const [refAreaRight, setRefAreaRight] = useState<string | number | null>(null);
-  const [refAreaTop, setRefAreaTop] = useState<string | number | null>(null);
-  const [refAreaBottom, setRefAreaBottom] = useState<string | number | null>(null);
+export const Explore = ({ cars, globalSelection, setGlobalSelection }: ExploreProps) => {
+  const [refAreaLeft, setRefAreaLeft] = useState(null as string | number | null);
+  const [refAreaRight, setRefAreaRight] = useState(null as string | number | null);
+  const [refAreaTop, setRefAreaTop] = useState(null as string | number | null);
+  const [refAreaBottom, setRefAreaBottom] = useState(null as string | number | null);
   const [isDragging, setIsDragging] = useState(false);
 
   const data = cars.map(car => ({

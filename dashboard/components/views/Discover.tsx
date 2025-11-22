@@ -37,28 +37,28 @@ const fuzzyMatch = (text: string, query: string): boolean => {
   return qIdx === q.length;
 };
 
-export const Discover: React.FC<DiscoverProps> = ({ 
+export const Discover = ({ 
   cars, 
   globalSelection, 
   setGlobalSelection, 
   compareList, 
   onToggleCompare 
-}) => {
-  const [mode, setMode] = useState<ViewMode>('list');
+}: DiscoverProps) => {
+  const [mode, setMode] = useState('list' as ViewMode);
   const [searchQuery, setSearchQuery] = useState('');
   const [hideSelected, setHideSelected] = useState(false);
-  const [sortConfig, setSortConfig] = useState<SortConfig>({ key: null, direction: null });
+  const [sortConfig, setSortConfig] = useState({ key: null, direction: null } as SortConfig);
   
   // Scatter Configuration
-  const [xAxis, setXAxis] = useState<string>('price');
-  const [yAxis, setYAxis] = useState<string>('odometer');
-  const [colorBy, setColorBy] = useState<string>('type');
+  const [xAxis, setXAxis] = useState('price');
+  const [yAxis, setYAxis] = useState('odometer');
+  const [colorBy, setColorBy] = useState('type');
 
   // Drag Selection State
-  const [refAreaLeft, setRefAreaLeft] = useState<string | number | null>(null);
-  const [refAreaRight, setRefAreaRight] = useState<string | number | null>(null);
-  const [refAreaTop, setRefAreaTop] = useState<string | number | null>(null);
-  const [refAreaBottom, setRefAreaBottom] = useState<string | number | null>(null);
+  const [refAreaLeft, setRefAreaLeft] = useState(null as string | number | null);
+  const [refAreaRight, setRefAreaRight] = useState(null as string | number | null);
+  const [refAreaTop, setRefAreaTop] = useState(null as string | number | null);
+  const [refAreaBottom, setRefAreaBottom] = useState(null as string | number | null);
   const [isDragging, setIsDragging] = useState(false);
 
   // Distinct high-contrast palette for general categories
@@ -514,7 +514,7 @@ export const Discover: React.FC<DiscoverProps> = ({
     const uniqueCategories = Array.from(new Set(filteredCars.map(d => {
         const val = getValue(d, colorBy);
         return val !== undefined && val !== null ? String(val) : 'Unknown';
-    }))).sort();
+    }))).sort() as string[];
 
     const colorMap = new Map();
     uniqueCategories.forEach((cat, i) => {
@@ -611,7 +611,7 @@ export const Discover: React.FC<DiscoverProps> = ({
     const uniqueCategories = Array.from(new Set(chartData.map(d => {
         const val = getValue(d, colorBy);
         return val !== undefined && val !== null ? String(val) : 'Unknown';
-    }))).sort();
+    }))).sort() as string[];
 
     const legendPayload = uniqueCategories.map((cat, i) => {
         const color = getCategoryColor(cat, i);

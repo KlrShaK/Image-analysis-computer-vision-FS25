@@ -10,24 +10,24 @@ import { Assess } from './components/views/Assess';
 import { LayoutDashboard, CheckCircle, X, Loader2 } from 'lucide-react';
 
 function App() {
-  const [allCars, setAllCars] = useState<Car[]>([]);
+  const [allCars, setAllCars] = useState([] as Car[]);
   const [isLoading, setIsLoading] = useState(true);
   const [maxCompareCount, setMaxCompareCount] = useState(3);
   
   // Initialize with broad defaults, will be updated on data load
-  const [filters, setFilters] = useState<FilterState>({
+  const [filters, setFilters] = useState({
     minPrice: 0,
     maxPrice: 100000,
     minYear: 1990,
     maxYear: 2025,
     manufacturers: []
-  });
+  } as FilterState);
   
   // Global Selection State (The "Lasso" selection)
-  const [globalSelection, setGlobalSelection] = useState<string[]>([]);
+  const [globalSelection, setGlobalSelection] = useState([] as string[]);
   
   // Compare List (Specific cars for the Compare tab)
-  const [compareList, setCompareList] = useState<string[]>([]);
+  const [compareList, setCompareList] = useState([] as string[]);
 
   // Fetch Data on Mount
   useEffect(() => {

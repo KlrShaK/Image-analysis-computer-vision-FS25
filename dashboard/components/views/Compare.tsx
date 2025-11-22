@@ -9,7 +9,7 @@ interface CompareProps {
   setMaxCount: (n: number) => void;
 }
 
-export const Compare: React.FC<CompareProps> = ({ selectedCars, maxCount, setMaxCount }) => {
+export const Compare = ({ selectedCars, maxCount, setMaxCount }: CompareProps) => {
   const data = [
     { subject: 'Urban', fullMark: 100 },
     { subject: 'Comfort', fullMark: 100 },

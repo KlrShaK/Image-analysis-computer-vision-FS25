@@ -55,10 +55,10 @@ const kMeans = (data: {x: number, y: number, id: string}[], k: number, iteration
     return assignments;
 };
 
-export const Summarize: React.FC<SummarizeProps> = ({ cars, globalSelection, setGlobalSelection }) => {
+export const Summarize = ({ cars, globalSelection, setGlobalSelection }: SummarizeProps) => {
   // Hyperparameters
   const [clusterK, setClusterK] = useState(5);
-  const [clusterBasis, setClusterBasis] = useState<'lifestyle' | 'specs' | 'mixed'>('lifestyle');
+  const [clusterBasis, setClusterBasis] = useState('lifestyle' as 'lifestyle' | 'specs' | 'mixed');
   const [showSettings, setShowSettings] = useState(false);
 
   // Data Processing for Clusters
