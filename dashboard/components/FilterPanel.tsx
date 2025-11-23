@@ -90,7 +90,7 @@ export const FilterPanel = ({
           <div className="flex justify-between items-end mb-1">
              <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider">Price</label>
              <span className="text-[10px] text-slate-400 font-mono">
-                ${currentStats.priceRange[0].toLocaleString()} - ${currentStats.priceRange[1].toLocaleString()}
+                Total: ${globalStats.priceRange[0].toLocaleString()} - ${globalStats.priceRange[1].toLocaleString()}
              </span>
           </div>
           <div className="flex gap-2 items-center">
@@ -120,7 +120,7 @@ export const FilterPanel = ({
           <div className="flex justify-between items-end mb-1">
              <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider">Model Year</label>
              <span className="text-[10px] text-slate-400 font-mono">
-                {currentStats.yearRange[0]} - {currentStats.yearRange[1]}
+                Total: {globalStats.yearRange[0]} - {globalStats.yearRange[1]}
              </span>
           </div>
           <div className="flex gap-2 items-center">
