@@ -60,8 +60,18 @@ function App() {
     loadData();
   }, []);
 
-  // Computed Statistics for Filter Panel
-  const filterOptions = useMemo(() => {
+  // Filter Logic
+  const filteredCars = useMemo(() => {
+    return allCars.filter(car => {
+      const priceMatch = car.price >= filters.minPrice && car.price <= filters.maxPrice;
+      const yearMatch = car.year >= filters.minYear && car.year <= filters.maxYear;
+      const makeMatch = filters.manufacturers.length === 0 || filters.manufacturers.includes(car.manufacturer);
+      return priceMatch && yearMatch && makeMatch;
+    });
+  }, [allCars, filters]);
+
+  // Computed Statistics for Filter Panel (Global Context)
+  const globalStats = useMemo(() => {
     if (allCars.length === 0) return { priceRange: [0, 100000], yearRange: [2000, 2025], manufacturers: [] };
 
     const prices = allCars.map(c => c.price);
@@ -85,16 +95,33 @@ function App() {
     };
   }, [allCars]);
 
+  // Computed Statistics for Filter Panel (Current View Context)
+  const currentStats = useMemo(() => {
+    // If no cars match, we still want to show 0 for manufacturers, but maybe keep ranges global or fallback to filter bounds
+    if (filteredCars.length === 0) {
+        return { 
+            priceRange: globalStats.priceRange, 
+            yearRange: globalStats.yearRange, 
+            manufacturers: {} 
+        };
+    }
 
-  // Filter Logic
-  const filteredCars = useMemo(() => {
-    return allCars.filter(car => {
-      const priceMatch = car.price >= filters.minPrice && car.price <= filters.maxPrice;
-      const yearMatch = car.year >= filters.minYear && car.year <= filters.maxYear;
-      const makeMatch = filters.manufacturers.length === 0 || filters.manufacturers.includes(car.manufacturer);
-      return priceMatch && yearMatch && makeMatch;
+    const prices = filteredCars.map(c => c.price);
+    const years = filteredCars.map(c => c.year);
+
+    // Aggregate filtered manufacturers
+    const manufCounts: Record<string, number> = {};
+    filteredCars.forEach(c => {
+        const m = c.manufacturer || 'Other';
+        manufCounts[m] = (manufCounts[m] || 0) + 1;
     });
-  }, [allCars, filters]);
+
+    return {
+        priceRange: [Math.min(...prices), Math.max(...prices)],
+        yearRange: [Math.min(...years), Math.max(...years)],
+        manufacturers: manufCounts
+    };
+  }, [filteredCars, globalStats]);
 
   const compareCarsData = useMemo(() => {
     return allCars.filter(c => compareList.includes(c.id));
@@ -186,7 +213,8 @@ function App() {
           totalCount={allCars.length}
           shownCount={filteredCars.length}
           selectedCount={globalSelection.length}
-          filterOptions={filterOptions}
+          globalStats={globalStats}
+          currentStats={currentStats}
         />
         
         <main className="flex-1 p-2 overflow-hidden">
