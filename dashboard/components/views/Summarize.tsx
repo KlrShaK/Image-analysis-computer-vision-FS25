@@ -2,7 +2,7 @@
 import React, { useState, useMemo } from 'react';
 import { Car } from '../../types';
 import { ResponsiveContainer, ScatterChart, Scatter, XAxis, YAxis, Tooltip, CartesianGrid, Cell } from 'recharts';
-import { Settings2, RefreshCw, Activity, DollarSign, Calendar, Zap, Sliders, Check } from 'lucide-react';
+import { Settings2, RefreshCw, Activity, DollarSign, Calendar, Zap, Sliders, Check, Sparkles, Loader2 } from 'lucide-react';
 
 interface SummarizeProps {
   cars: Car[];
@@ -32,6 +32,81 @@ const calculateDistance = (a: number[], b: number[]) => {
         sum += (a[i] - b[i]) ** 2;
     }
     return Math.sqrt(sum);
+};
+
+// Simplified Silhouette Score (Optimization Metric)
+// Returns -1 to 1 (Higher is better)
+const calculateSilhouetteScore = (vectors: number[][], labels: number[]) => {
+    const clusters = new Set(labels);
+    // Remove noise (-1) from cluster count check
+    const validClusters = new Set(Array.from(clusters).filter(l => l !== -1));
+    
+    if (validClusters.size < 2) return -1; 
+
+    const validIndices = labels.map((l, i) => l !== -1 ? i : -1).filter(i => i !== -1);
+    const noiseCount = labels.length - validIndices.length;
+    const noiseRatio = noiseCount / labels.length;
+
+    // If too much noise, penalize heavily
+    if (noiseRatio > 0.4) return -0.5;
+
+    // Group indices by cluster
+    const clusterMap: Record<number, number[]> = {};
+    validIndices.forEach(idx => {
+        const l = labels[idx];
+        if (!clusterMap[l]) clusterMap[l] = [];
+        clusterMap[l].push(idx);
+    });
+    
+    const clusterIds = Object.keys(clusterMap).map(Number);
+    
+    // Sampling for performance (max 300 points total)
+    const sampleSize = 300;
+    const step = Math.max(1, Math.floor(validIndices.length / sampleSize));
+    let scoreSum = 0;
+    let count = 0;
+
+    for (let i = 0; i < validIndices.length; i += step) {
+        const idx = validIndices[i];
+        const label = labels[idx];
+        const ownCluster = clusterMap[label];
+        
+        // a(i): Mean distance to own cluster
+        let a = 0;
+        if (ownCluster.length > 1) {
+            for (const otherIdx of ownCluster) {
+                 if (idx === otherIdx) continue;
+                 a += calculateDistance(vectors[idx], vectors[otherIdx]);
+            }
+            a /= (ownCluster.length - 1);
+        }
+
+        // b(i): Mean distance to nearest neighbor cluster
+        let b = Infinity;
+        for (const cId of clusterIds) {
+            if (cId === label) continue;
+            const otherCluster = clusterMap[cId];
+            let meanDist = 0;
+            // Sample other cluster if large
+            const otherStep = Math.max(1, Math.floor(otherCluster.length / 50));
+            let otherCount = 0;
+            for (let k = 0; k < otherCluster.length; k += otherStep) {
+                meanDist += calculateDistance(vectors[idx], vectors[otherCluster[k]]);
+                otherCount++;
+            }
+            meanDist /= otherCount;
+            if (meanDist < b) b = meanDist;
+        }
+
+        const s = Math.max(a, b) === 0 ? 0 : (b - a) / Math.max(a, b);
+        scoreSum += s;
+        count++;
+    }
+
+    const rawSilhouette = count > 0 ? scoreSum / count : -1;
+    
+    // Penalize noise ratio linearly
+    return rawSilhouette * (1 - noiseRatio);
 };
 
 // K-Means Implementation
@@ -162,6 +237,7 @@ const FEATURE_OPTIONS = [
 export const Summarize = ({ cars, globalSelection, setGlobalSelection }: SummarizeProps) => {
   // --- CONFIG STATE ---
   const [showSettings, setShowSettings] = useState(false);
+  const [isTuning, setIsTuning] = useState(false);
   
   // 1. Clustering Basis (Features)
   const [selectedFeatures, setSelectedFeatures] = useState([
@@ -186,23 +262,19 @@ export const Summarize = ({ cars, globalSelection, setGlobalSelection }: Summari
 
   // --- PROCESSING ---
 
-  const { points, profiles } = useMemo(() => {
-      if (cars.length === 0) return { points: [], profiles: [] };
-
-      // 1. Prepare Data Vectors (Normalized 0-1) based on Selected Features
-      // Calculate bounds for normalization
+  const getPreparedVectors = () => {
+      if (cars.length === 0) return [];
       const bounds: Record<string, {min: number, max: number}> = {};
       FEATURE_OPTIONS.forEach(f => {
           if (['price', 'year', 'odometer'].includes(f.id)) {
               const vals = cars.map(c => (c as any)[f.id]);
               bounds[f.id] = { min: Math.min(...vals), max: Math.max(...vals) };
           } else {
-              // Lifestyle attributes are 0-100
               bounds[f.id] = { min: 0, max: 100 };
           }
       });
 
-      const vectors = cars.map(car => {
+      return cars.map(car => {
           return selectedFeatures.map(fid => {
               let val: number;
               if (['urbanPracticality', 'longTripComfort', 'familyFriendliness', 'ecoImage', 'maintenanceRisk'].includes(fid)) {
@@ -214,6 +286,12 @@ export const Summarize = ({ cars, globalSelection, setGlobalSelection }: Summari
               return max === min ? 0 : (val - min) / (max - min);
           });
       });
+  };
+
+  const { points, profiles } = useMemo(() => {
+      if (cars.length === 0) return { points: [], profiles: [] };
+
+      const vectors = getPreparedVectors();
 
       // 2. Run Clustering Algorithm
       let assignments: number[] = [];
@@ -221,7 +299,7 @@ export const Summarize = ({ cars, globalSelection, setGlobalSelection }: Summari
       if (algo === 'none') {
           assignments = new Array(cars.length).fill(0) as number[];
       } else if (algo === 'kmeans' || algo === 'gmm') {
-          // Note: Simulating GMM via K-Means for frontend perf (similar outputs for visual grouping)
+          // Note: Simulating GMM via K-Means for frontend perf
           assignments = runKMeans(vectors, algoParams.k, 10);
       } else if (algo === 'dbscan' || algo === 'hdbscan') {
           // Note: Simulating HDBSCAN via DBSCAN for frontend perf
@@ -229,6 +307,14 @@ export const Summarize = ({ cars, globalSelection, setGlobalSelection }: Summari
       }
 
       // 3. Calculate Projection (Visualization Coordinates)
+      const bounds: Record<string, {min: number, max: number}> = {};
+      FEATURE_OPTIONS.forEach(f => {
+          if (['price', 'year', 'odometer'].includes(f.id)) {
+              const vals = cars.map(c => (c as any)[f.id]);
+              bounds[f.id] = { min: Math.min(...vals), max: Math.max(...vals) };
+          }
+      });
+
       const projectedPoints = cars.map((car, i) => {
           let x = 0, y = 0;
           
@@ -314,6 +400,42 @@ export const Summarize = ({ cars, globalSelection, setGlobalSelection }: Summari
 
   }, [cars, selectedFeatures, visMethod, algo, algoParams]);
 
+  const handleAutoTune = async () => {
+      setIsTuning(true);
+      
+      // Use setTimeout to allow UI to render "Loading" state
+      setTimeout(() => {
+          const vectors = getPreparedVectors();
+          let bestScore = -Infinity;
+          let bestParam = 0;
+
+          if (algo === 'kmeans' || algo === 'gmm') {
+              // Tune K
+              for (let k = 2; k <= 7; k++) {
+                  const labels = runKMeans(vectors, k, 5);
+                  const score = calculateSilhouetteScore(vectors, labels);
+                  if (score > bestScore) {
+                      bestScore = score;
+                      bestParam = k;
+                  }
+              }
+              setAlgoParams(prev => ({ ...prev, k: bestParam }));
+          } else if (algo === 'dbscan' || algo === 'hdbscan') {
+              // Tune Epsilon
+              for (let eps = 0.08; eps <= 0.35; eps += 0.03) {
+                  const labels = runDBSCAN(vectors, eps, algoParams.minPts);
+                  const score = calculateSilhouetteScore(vectors, labels);
+                  if (score > bestScore) {
+                      bestScore = score;
+                      bestParam = eps;
+                  }
+              }
+              setAlgoParams(prev => ({ ...prev, epsilon: Number(bestParam.toFixed(3)) }));
+          }
+          
+          setIsTuning(false);
+      }, 50);
+  };
   
   const handleClusterSelect = (clusterIds: string[]) => {
      const allSelected = clusterIds.every(id => globalSelection.includes(id));
@@ -413,10 +535,24 @@ export const Summarize = ({ cars, globalSelection, setGlobalSelection }: Summari
 
                     {/* 3. Algorithm */}
                     <div>
-                        <div className="flex items-center gap-2 mb-2">
-                            <RefreshCw size={12} className="text-emerald-600" />
-                            <h4 className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Clustering Algorithm</h4>
+                        <div className="flex justify-between items-center mb-2">
+                            <div className="flex items-center gap-2">
+                                <RefreshCw size={12} className="text-emerald-600" />
+                                <h4 className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Clustering Algorithm</h4>
+                            </div>
+                            {algo !== 'none' && (
+                                <button 
+                                    onClick={handleAutoTune}
+                                    disabled={isTuning}
+                                    className="flex items-center gap-1 text-[9px] bg-emerald-50 text-emerald-600 px-2 py-1 rounded border border-emerald-200 hover:bg-emerald-100 transition-colors disabled:opacity-50"
+                                    title="Automatically find best parameters"
+                                >
+                                    {isTuning ? <Loader2 size={10} className="animate-spin" /> : <Sparkles size={10} />}
+                                    {isTuning ? 'Tuning...' : 'Auto-Tune'}
+                                </button>
+                            )}
                         </div>
+                        
                         <select 
                             value={algo} 
                             onChange={(e) => setAlgo(e.target.value as any)}
