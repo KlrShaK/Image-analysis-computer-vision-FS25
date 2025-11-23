@@ -192,9 +192,26 @@ export const FilterPanel = ({
       <div className="p-4 border-t border-slate-200 shrink-0 bg-slate-100 text-[10px] text-slate-500">
         <div className="font-bold uppercase tracking-wider mb-1.5">Group Members</div>
         <div className="space-y-0.5">
-            <div>21-171-905 | Alexandru Schneider</div>
-            <div>01-924-695 | Andreas Daniel Hüsler</div>
-            <div>24-744-856 | Shaurya Kishore Panwar</div>
+          <div>
+            21-171-905 | {" "}
+            <a href="mailto:alexandru.schneider@uzh.ch" className="text-blue-600 underline">
+              Alexandru Schneider
+            </a>
+          </div>
+
+          <div>
+            01-924-695 | {" "}
+            <a href="mailto:andreasdaniel.huesler@uzh.ch " className="text-blue-600 underline">
+              Andreas Daniel Hüsler
+            </a>
+          </div>
+
+          <div>
+            24-744-856 | {" "}
+            <a href="mailto:shauryakishore.panwar@uzh.ch" className="text-blue-600 underline">
+              Shaurya Kishore Panwar
+            </a>
+          </div>
         </div>
       </div>
     </div>
