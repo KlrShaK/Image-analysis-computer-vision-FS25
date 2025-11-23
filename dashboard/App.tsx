@@ -287,7 +287,7 @@ function App() {
             <LayoutDashboard size={20} />
           </div>
           <div>
-             <h1 className="font-bold text-slate-800 text-lg leading-none">Lifestyle Fit Auto</h1>
+             <h1 className="font-bold text-slate-800 text-lg leading-none">Craigslist Cars Lifestyle Fit</h1>
              <div className="flex items-center gap-2 text-[10px] text-slate-500 uppercase tracking-widest font-semibold mt-1">
                 <span className="bg-slate-100 px-1.5 py-0.5 rounded text-slate-600">Team 14</span>
                 <span className="text-slate-300">•</span>
@@ -307,12 +307,13 @@ function App() {
                <div className="flex gap-2 items-center">
                  <button 
                    onClick={() => {
-                     const newSet = [...new Set([...compareList, ...globalSelection])].slice(0, maxCompareCount);
+                     // Replacing compareList logic: use only the current globalSelection
+                     const newSet = globalSelection.slice(0, maxCompareCount);
                      setCompareList(newSet);
                    }}
                    className="text-xs bg-white/20 hover:bg-white/30 px-3 py-0.5 rounded transition-colors"
                  >
-                   Add to Compare
+                   Compare Selection
                  </button>
                  {globalSelection.length > maxCompareCount && (
                     <span className="text-[10px] text-indigo-200 opacity-80 whitespace-nowrap">(Max {maxCompareCount})</span>
