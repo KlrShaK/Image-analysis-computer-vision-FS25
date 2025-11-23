@@ -17,7 +17,8 @@ interface CurrentStats {
 
 interface FilterPanelProps {
   filters: FilterState;
-  setFilters: (value: any) => void;
+  onFilterChange: (key: keyof FilterState, value: any) => void;
+  onReset: () => void;
   totalCount: number;
   shownCount: number;
   selectedCount: number;
@@ -27,7 +28,8 @@ interface FilterPanelProps {
 
 export const FilterPanel = ({ 
   filters, 
-  setFilters, 
+  onFilterChange,
+  onReset,
   totalCount, 
   shownCount, 
   selectedCount,
@@ -37,23 +39,17 @@ export const FilterPanel = ({
   const [manufSearch, setManufSearch] = useState('');
 
   const handleManufChange = (m: string) => {
-    setFilters((prev: any) => {
-      if (prev.manufacturers.includes(m)) {
-        return { ...prev, manufacturers: prev.manufacturers.filter((i: string) => i !== m) };
-      } else {
-        return { ...prev, manufacturers: [...prev.manufacturers, m] };
-      }
-    });
+    let newManufs;
+    if (filters.manufacturers.includes(m)) {
+      newManufs = filters.manufacturers.filter((i: string) => i !== m);
+    } else {
+      newManufs = [...filters.manufacturers, m];
+    }
+    onFilterChange('manufacturers', newManufs);
   };
 
   const handleReset = () => {
-    setFilters({
-        minPrice: globalStats.priceRange[0],
-        maxPrice: globalStats.priceRange[1],
-        minYear: globalStats.yearRange[0],
-        maxYear: globalStats.yearRange[1],
-        manufacturers: []
-    });
+    onReset();
     setManufSearch('');
   };
 
@@ -101,21 +97,17 @@ export const FilterPanel = ({
             <input 
               type="number" 
               value={filters.minPrice}
-              onChange={(e) => setFilters({...filters, minPrice: Number(e.target.value)})}
+              onChange={(e) => onFilterChange('minPrice', Number(e.target.value))}
               className="w-full px-2 py-1 border border-slate-300 rounded text-sm bg-white text-slate-900 focus:ring-2 focus:ring-blue-500 outline-none"
               placeholder={globalStats.priceRange[0].toString()}
-              min={globalStats.priceRange[0]}
-              max={globalStats.priceRange[1]}
             />
             <span className="text-slate-400">-</span>
              <input 
               type="number" 
               value={filters.maxPrice}
-              onChange={(e) => setFilters({...filters, maxPrice: Number(e.target.value)})}
+              onChange={(e) => onFilterChange('maxPrice', Number(e.target.value))}
               className="w-full px-2 py-1 border border-slate-300 rounded text-sm bg-white text-slate-900 focus:ring-2 focus:ring-blue-500 outline-none"
               placeholder={globalStats.priceRange[1].toString()}
-              min={globalStats.priceRange[0]}
-              max={globalStats.priceRange[1]}
             />
           </div>
           <div className="text-[9px] text-slate-400 mt-1 text-right">
@@ -135,21 +127,17 @@ export const FilterPanel = ({
             <input 
               type="number" 
               value={filters.minYear}
-              onChange={(e) => setFilters({...filters, minYear: Number(e.target.value)})}
+              onChange={(e) => onFilterChange('minYear', Number(e.target.value))}
               className="w-full px-2 py-1 border border-slate-300 rounded text-sm bg-white text-slate-900 focus:ring-2 focus:ring-blue-500 outline-none"
               placeholder={globalStats.yearRange[0].toString()}
-              min={globalStats.yearRange[0]}
-              max={globalStats.yearRange[1]}
             />
             <span className="text-slate-400">-</span>
              <input 
               type="number" 
               value={filters.maxYear}
-              onChange={(e) => setFilters({...filters, maxYear: Number(e.target.value)})}
+              onChange={(e) => onFilterChange('maxYear', Number(e.target.value))}
               className="w-full px-2 py-1 border border-slate-300 rounded text-sm bg-white text-slate-900 focus:ring-2 focus:ring-blue-500 outline-none"
               placeholder={globalStats.yearRange[1].toString()}
-              min={globalStats.yearRange[0]}
-              max={globalStats.yearRange[1]}
             />
           </div>
           <div className="text-[9px] text-slate-400 mt-1 text-right">
@@ -183,8 +171,6 @@ export const FilterPanel = ({
               const globalCount = m.count;
               const isSelected = filters.manufacturers.includes(m.name);
               
-              // Only disable visually if it was never in global (which shouldn't happen here)
-              // or if we want to gray out 0 results (optional, but good UX)
               const isZero = currentCount === 0;
 
               return (
@@ -216,32 +202,32 @@ export const FilterPanel = ({
              </button>
           </div>
           {/* Group Members Footer */}
-      <div className="p-4 border-t border-slate-200 shrink-0 bg-slate-100 text-[10px] text-slate-500">
-        <div className="font-bold uppercase tracking-wider mb-1.5">Group Members</div>
-        <div className="space-y-0.5">
-          <div>
-            21-171-905 | {" "}
-            <a href="mailto:alexandru.schneider@uzh.ch" className="text-blue-600 underline">
-              Alexandru Schneider
-            </a>
-          </div>
+          <div className="p-4 border-t border-slate-200 shrink-0 bg-slate-100 text-[10px] text-slate-500">
+            <div className="font-bold uppercase tracking-wider mb-1.5">Group Members</div>
+            <div className="space-y-0.5">
+              <div>
+                21-171-905 | {" "}
+                <a href="mailto:alexandru.schneider@uzh.ch" className="text-blue-600 underline">
+                  Alexandru Schneider
+                </a>
+              </div>
 
-          <div>
-            01-924-695 | {" "}
-            <a href="mailto:andreasdaniel.huesler@uzh.ch " className="text-blue-600 underline">
-              Andreas Daniel Hüsler
-            </a>
-          </div>
+              <div>
+                01-924-695 | {" "}
+                <a href="mailto:andreasdaniel.huesler@uzh.ch " className="text-blue-600 underline">
+                  Andreas Daniel Hüsler
+                </a>
+              </div>
 
-          <div>
-            24-744-856 | {" "}
-            <a href="mailto:shauryakishore.panwar@uzh.ch" className="text-blue-600 underline">
-              Shaurya Kishore Panwar
-            </a>
+              <div>
+                24-744-856 | {" "}
+                <a href="mailto:shauryakishore.panwar@uzh.ch" className="text-blue-600 underline">
+                  Shaurya Kishore Panwar
+                </a>
+              </div>
+            </div>
           </div>
-        </div>
       </div>
-    </div>
     </div>
   );
 };
