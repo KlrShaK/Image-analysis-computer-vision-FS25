@@ -109,47 +109,66 @@ const calculateSilhouetteScore = (vectors: number[][], labels: number[]) => {
     return rawSilhouette * (1 - noiseRatio);
 };
 
-// K-Means Implementation
+// K-Means Implementation with Best-of-N Restarts
 const runKMeans = (vectors: number[][], k: number, iterations: number): number[] => {
     if (vectors.length === 0) return [];
     
-    // Init centroids
-    let centroids = Array.from({ length: k }).map(() => {
-        const randomIdx = Math.floor(Math.random() * vectors.length);
-        return [...vectors[randomIdx]];
-    });
+    // We run the algorithm multiple times and pick the result with lowest inertia
+    // This prevents "bad clusters" due to unlucky random initialization.
+    const attempts = 5;
+    let bestAssignments: number[] = [];
+    let bestInertia = Infinity;
 
-    let assignments: number[] = new Array(vectors.length).fill(0);
+    for (let attempt = 0; attempt < attempts; attempt++) {
+        // Init centroids randomly
+        let centroids = Array.from({ length: k }).map(() => {
+            const randomIdx = Math.floor(Math.random() * vectors.length);
+            return [...vectors[randomIdx]];
+        });
 
-    for (let i = 0; i < iterations; i++) {
-        // Assign
-        vectors.forEach((vec, idx) => {
-            let minDist = Infinity;
-            let clusterIdx = 0;
-            centroids.forEach((c, cIdx) => {
-                const dist = calculateDistance(vec, c);
-                if (dist < minDist) {
-                    minDist = dist;
-                    clusterIdx = cIdx;
-                }
+        let assignments: number[] = new Array(vectors.length).fill(0);
+        let currentInertia = 0;
+
+        for (let i = 0; i < iterations; i++) {
+            // Assign
+            currentInertia = 0;
+            vectors.forEach((vec, idx) => {
+                let minDist = Infinity;
+                let clusterIdx = 0;
+                centroids.forEach((c, cIdx) => {
+                    const distSq = c.reduce((sum, val, dim) => sum + (val - vec[dim]) ** 2, 0); // Squared distance
+                    if (distSq < minDist) {
+                        minDist = distSq;
+                        clusterIdx = cIdx;
+                    }
+                });
+                assignments[idx] = clusterIdx;
+                currentInertia += minDist;
             });
-            assignments[idx] = clusterIdx;
-        });
 
-        // Update
-        const newCentroids = Array.from({ length: k }).map(() => ({ vec: new Array(vectors[0].length).fill(0), count: 0 }));
-        vectors.forEach((vec, idx) => {
-            const c = newCentroids[assignments[idx]];
-            for(let j=0; j<vec.length; j++) c.vec[j] += vec[j];
-            c.count++;
-        });
+            // Update
+            const newCentroids = Array.from({ length: k }).map(() => ({ vec: new Array(vectors[0].length).fill(0), count: 0 }));
+            let changed = false;
+
+            vectors.forEach((vec, idx) => {
+                const c = newCentroids[assignments[idx]];
+                for(let j=0; j<vec.length; j++) c.vec[j] += vec[j];
+                c.count++;
+            });
+            
+            centroids = newCentroids.map((c) => {
+                if (c.count === 0) return vectors[Math.floor(Math.random() * vectors.length)]; // Reset empty
+                return c.vec.map(v => v / c.count);
+            });
+        }
         
-        centroids = newCentroids.map((c) => {
-            if (c.count === 0) return vectors[Math.floor(Math.random() * vectors.length)]; // Reset empty
-            return c.vec.map(v => v / c.count);
-        });
+        if (currentInertia < bestInertia) {
+            bestInertia = currentInertia;
+            bestAssignments = [...assignments];
+        }
     }
-    return assignments;
+
+    return bestAssignments;
 };
 
 // DBSCAN Implementation
@@ -300,7 +319,7 @@ export const Summarize = ({ cars, globalSelection, setGlobalSelection }: Summari
           assignments = new Array(cars.length).fill(0) as number[];
       } else if (algo === 'kmeans' || algo === 'gmm') {
           // Note: Simulating GMM via K-Means for frontend perf
-          assignments = runKMeans(vectors, algoParams.k, 10);
+          assignments = runKMeans(vectors, algoParams.k, 15);
       } else if (algo === 'dbscan' || algo === 'hdbscan') {
           // Note: Simulating HDBSCAN via DBSCAN for frontend perf
           assignments = runDBSCAN(vectors, algoParams.epsilon, algoParams.minPts);
@@ -410,16 +429,16 @@ export const Summarize = ({ cars, globalSelection, setGlobalSelection }: Summari
           let bestParam = 0;
 
           if (algo === 'kmeans' || algo === 'gmm') {
-              // Tune K
-              for (let k = 2; k <= 7; k++) {
-                  const labels = runKMeans(vectors, k, 5);
+              // Tune K (Range 2 to 6)
+              for (let k = 2; k <= 6; k++) {
+                  const labels = runKMeans(vectors, k, 10);
                   const score = calculateSilhouetteScore(vectors, labels);
                   if (score > bestScore) {
                       bestScore = score;
                       bestParam = k;
                   }
               }
-              setAlgoParams(prev => ({ ...prev, k: bestParam }));
+              setAlgoParams(prev => ({ ...prev, k: bestParam || 3 }));
           } else if (algo === 'dbscan' || algo === 'hdbscan') {
               // Tune Epsilon
               for (let eps = 0.08; eps <= 0.35; eps += 0.03) {
