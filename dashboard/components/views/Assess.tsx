@@ -1,6 +1,6 @@
 
 import React, { useState } from 'react';
-import { Car } from '../../types';
+import { Car, LifestyleAttributes } from '../../types';
 import { ResponsiveContainer, ScatterChart, Scatter, XAxis, YAxis, Tooltip, CartesianGrid, ReferenceLine, Cell, Label } from 'recharts';
 
 interface AssessProps {
@@ -10,7 +10,7 @@ interface AssessProps {
 }
 
 export const Assess = ({ cars, globalSelection, compareCars }: AssessProps) => {
-  const [attribute, setAttribute] = useState('urbanPracticality' as keyof Car['lifestyle']);
+  const [attribute, setAttribute] = useState('urbanPracticality' as keyof LifestyleAttributes);
   const colors = ['#3b82f6', '#ec4899', '#10b981', '#f59e0b', '#8b5cf6', '#ef4444', '#6366f1'];
 
   const data = cars.map(car => {
@@ -26,7 +26,7 @@ export const Assess = ({ cars, globalSelection, compareCars }: AssessProps) => {
       score: car.lifestyle[attribute],
       confidence: car.confidence[attribute],
       reasoning: car.reasoning[attribute as keyof typeof car.reasoning], // Pass reasoning
-      extendedStats: car.extendedStats[attribute as keyof typeof car.extendedStats], // Pass detailed stats
+      extendedStats: car.extendedStats[attribute], // Pass detailed stats
       selected: globalSelection.includes(car.id),
       assignedColor
     };
@@ -41,13 +41,22 @@ export const Assess = ({ cars, globalSelection, compareCars }: AssessProps) => {
           <select
             value={attribute}
             onChange={(e) => setAttribute(e.target.value as any)}
-            className="text-xs border border-slate-300 rounded px-2 py-1 bg-white text-slate-700 shadow-sm focus:outline-none focus:ring-1 focus:ring-amber-500"
+            className="text-xs border border-slate-300 rounded px-2 py-1 bg-white text-slate-700 shadow-sm focus:outline-none focus:ring-1 focus:ring-amber-500 max-w-[150px]"
           >
-            <option value="urbanPracticality">Urban Practicality</option>
-            <option value="longTripComfort">Long Trip Comfort</option>
-            <option value="familyFriendliness">Family Friendliness</option>
-            <option value="ecoImage">Eco Image</option>
-            <option value="maintenanceRisk">Maintenance Risk</option>
+            <optgroup label="Standard">
+                <option value="urbanPracticality">Urban Practicality</option>
+                <option value="longTripComfort">Long Trip Comfort</option>
+                <option value="familyFriendliness">Family Friendliness</option>
+                <option value="ecoImage">Eco Image</option>
+                <option value="maintenanceRisk">Maintenance Risk</option>
+            </optgroup>
+            <optgroup label="Advanced">
+                <option value="familyFriendlinessNhtsa">NHTSA Rating</option>
+                <option value="ecoImageCo2">CO2 Footprint</option>
+                <option value="ecoImageMileage">Fuel Mileage</option>
+                <option value="maintenanceRiskCosts">Maintenance Costs</option>
+                <option value="maintenanceRiskLifeExpectancy">Life Expectancy</option>
+            </optgroup>
           </select>
        </div>
 
@@ -58,7 +67,7 @@ export const Assess = ({ cars, globalSelection, compareCars }: AssessProps) => {
               <XAxis type="number" dataKey="score" domain={[0, 100]} name="Score" tick={{fontSize: 10}}>
                  <Label value={`${getAttributeLabel(attribute)} Score (0-100)`} offset={-15} position="insideBottom" style={{fontSize: 10, fill: '#94a3b8'}} />
               </XAxis>
-              <YAxis type="number" dataKey="confidence" domain={[0.5, 1]} name="Confidence" tick={{fontSize: 10}}>
+              <YAxis type="number" dataKey="confidence" domain={[0, 1]} name="Confidence" tick={{fontSize: 10}}>
                  <Label value="LLM Confidence" angle={-90} position="insideLeft" style={{fontSize: 10, fill: '#94a3b8'}} />
               </YAxis>
               <Tooltip 
@@ -89,7 +98,7 @@ export const Assess = ({ cars, globalSelection, compareCars }: AssessProps) => {
 
                                 <div className="p-2 bg-blue-50/30 rounded border border-blue-100 text-[10px] leading-relaxed text-slate-600">
                                     <span className="font-bold text-blue-500 uppercase text-[9px] block mb-1">Reasoning</span>
-                                    {d.reasoning}
+                                    {d.reasoning || "No reasoning provided."}
                                 </div>
                                 {d.assignedColor && <p className="text-[10px] text-amber-600 mt-2 uppercase tracking-wider font-bold">★ Compared Item</p>}
                             </div>

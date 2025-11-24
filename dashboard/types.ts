@@ -6,12 +6,12 @@ export interface LifestyleAttributes {
   ecoImage: number; // 0-100
   maintenanceRisk: number; // 0-100 (Higher is riskier)
   
-  // Optional sub-attributes from LLM schema
-  familyFriendlinessNhtsa?: number;
-  ecoImageCo2?: number;
-  ecoImageMileage?: number;
-  maintenanceRiskCosts?: number;
-  maintenanceRiskLifeExpectancy?: number;
+  // Advanced attributes from LLM schema
+  familyFriendlinessNhtsa: number;
+  ecoImageCo2: number;
+  ecoImageMileage: number;
+  maintenanceRiskCosts: number;
+  maintenanceRiskLifeExpectancy: number;
 }
 
 export interface AttributeConfidence {
@@ -20,6 +20,12 @@ export interface AttributeConfidence {
   familyFriendliness: number;
   ecoImage: number;
   maintenanceRisk: number;
+  
+  familyFriendlinessNhtsa: number;
+  ecoImageCo2: number;
+  ecoImageMileage: number;
+  maintenanceRiskCosts: number;
+  maintenanceRiskLifeExpectancy: number;
 }
 
 export interface AttributeReasoning {
@@ -28,6 +34,12 @@ export interface AttributeReasoning {
   familyFriendliness: string;
   ecoImage: string;
   maintenanceRisk: string;
+
+  familyFriendlinessNhtsa: string;
+  ecoImageCo2: string;
+  ecoImageMileage: string;
+  maintenanceRiskCosts: string;
+  maintenanceRiskLifeExpectancy: string;
 }
 
 export interface AttributeStats {
@@ -54,13 +66,7 @@ export interface Car {
   lifestyle: LifestyleAttributes;
   confidence: AttributeConfidence;
   reasoning: AttributeReasoning; // Reasoning text for each attribute
-  extendedStats: {
-    urbanPracticality: AttributeStats;
-    longTripComfort: AttributeStats;
-    familyFriendliness: AttributeStats;
-    ecoImage: AttributeStats;
-    maintenanceRisk: AttributeStats;
-  };
+  extendedStats: Record<keyof LifestyleAttributes, AttributeStats>;
   clusterGroup: number; // For summarization task
   embedding: [number, number]; // For 2D projection (t-SNE)
   pcaFeatures: { component1: number, component2: number }; // For PCA visualization

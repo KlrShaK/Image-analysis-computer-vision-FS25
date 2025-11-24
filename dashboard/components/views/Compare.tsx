@@ -1,7 +1,8 @@
 
-import React from 'react';
-import { Car } from '../../types';
+import React, { useState } from 'react';
+import { Car, LifestyleAttributes } from '../../types';
 import { ResponsiveContainer, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar, Legend, Tooltip } from 'recharts';
+import { Layers } from 'lucide-react';
 
 interface CompareProps {
   selectedCars: Car[];
@@ -10,25 +11,30 @@ interface CompareProps {
 }
 
 export const Compare = ({ selectedCars, maxCount, setMaxCount }: CompareProps) => {
-  const data = [
-    { subject: 'Urban', fullMark: 100 },
-    { subject: 'Comfort', fullMark: 100 },
-    { subject: 'Family', fullMark: 100 },
-    { subject: 'Eco', fullMark: 100 },
-    { subject: 'Maint. Risk', fullMark: 100 },
+  const [showAdvanced, setShowAdvanced] = useState(false);
+
+  const basicDims = [
+    { subject: 'Urban', key: 'urbanPracticality', fullMark: 100 },
+    { subject: 'Comfort', key: 'longTripComfort', fullMark: 100 },
+    { subject: 'Family', key: 'familyFriendliness', fullMark: 100 },
+    { subject: 'Eco', key: 'ecoImage', fullMark: 100 },
+    { subject: 'Maint. Risk', key: 'maintenanceRisk', fullMark: 100 },
   ];
 
-  const chartData = data.map((dim) => {
+  const advancedDims = [
+    { subject: 'NHTSA', key: 'familyFriendlinessNhtsa', fullMark: 100 },
+    { subject: 'CO2', key: 'ecoImageCo2', fullMark: 100 },
+    { subject: 'Mileage', key: 'ecoImageMileage', fullMark: 100 },
+    { subject: 'Maint. Cost', key: 'maintenanceRiskCosts', fullMark: 100 },
+    { subject: 'Life Exp.', key: 'maintenanceRiskLifeExpectancy', fullMark: 100 },
+  ];
+
+  const dimensions = showAdvanced ? [...basicDims, ...advancedDims] : basicDims;
+
+  const chartData = dimensions.map((dim) => {
     const point: any = { subject: dim.subject, fullMark: 100 };
     selectedCars.forEach((car) => {
-      const mapKey: Record<string, keyof typeof car.lifestyle> = {
-        'Urban': 'urbanPracticality',
-        'Comfort': 'longTripComfort',
-        'Family': 'familyFriendliness',
-        'Eco': 'ecoImage',
-        'Maint. Risk': 'maintenanceRisk'
-      };
-      point[car.id] = car.lifestyle[mapKey[dim.subject]];
+      point[car.id] = car.lifestyle[dim.key as keyof LifestyleAttributes];
     });
     return point;
   });
@@ -38,17 +44,27 @@ export const Compare = ({ selectedCars, maxCount, setMaxCount }: CompareProps) =
   return (
     <div className="h-full flex pt-8 overflow-hidden relative">
       
-      {/* Limit Control */}
-      <div className="absolute top-2 right-2 z-10 flex items-center gap-2 bg-white/80 p-1 rounded border border-slate-100">
-        <label className="text-[9px] uppercase font-bold text-slate-500">Max Items:</label>
-        <input 
-            type="number" 
-            min="2" 
-            max="10" 
-            value={maxCount} 
-            onChange={(e) => setMaxCount(Math.max(2, Math.min(10, Number(e.target.value))))}
-            className="w-10 text-xs border border-slate-300 rounded px-1 text-center bg-white focus:ring-1 focus:ring-pink-500 outline-none"
-        />
+      {/* Controls: Max Items & Advanced Toggle */}
+      <div className="absolute top-2 right-2 z-10 flex items-center gap-2">
+         <button
+            onClick={() => setShowAdvanced(!showAdvanced)}
+            className={`flex items-center gap-1 px-2 py-1 rounded border text-[9px] font-bold uppercase transition-colors ${showAdvanced ? 'bg-pink-50 border-pink-200 text-pink-600' : 'bg-white border-slate-200 text-slate-500 hover:text-slate-700'}`}
+         >
+            <Layers size={10} />
+            {showAdvanced ? 'Advanced' : 'Basic'}
+         </button>
+
+        <div className="flex items-center gap-2 bg-white/80 p-1 rounded border border-slate-100">
+            <label className="text-[9px] uppercase font-bold text-slate-500">Limit:</label>
+            <input 
+                type="number" 
+                min="2" 
+                max="10" 
+                value={maxCount} 
+                onChange={(e) => setMaxCount(Math.max(2, Math.min(10, Number(e.target.value))))}
+                className="w-10 text-xs border border-slate-300 rounded px-1 text-center bg-white focus:ring-1 focus:ring-pink-500 outline-none"
+            />
+        </div>
       </div>
 
       {selectedCars.length === 0 ? (
@@ -63,7 +79,7 @@ export const Compare = ({ selectedCars, maxCount, setMaxCount }: CompareProps) =
           {/* Chart Section */}
           <div className="flex-1 min-w-[50%] p-2">
             <ResponsiveContainer width="100%" height="100%">
-              <RadarChart cx="50%" cy="50%" outerRadius="70%" data={chartData}>
+              <RadarChart cx="50%" cy="50%" outerRadius={showAdvanced ? "65%" : "70%"} data={chartData}>
                 <PolarGrid stroke="#e2e8f0" />
                 <PolarAngleAxis dataKey="subject" tick={{ fill: '#64748b', fontSize: 10 }} />
                 <PolarRadiusAxis angle={30} domain={[0, 100]} tick={false} axisLine={false} />
