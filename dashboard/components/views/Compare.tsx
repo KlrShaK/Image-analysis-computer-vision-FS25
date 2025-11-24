@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Car, LifestyleAttributes } from '../../types';
 import { ResponsiveContainer, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar, Legend, Tooltip } from 'recharts';
 import { Layers } from 'lucide-react';
@@ -29,7 +29,21 @@ export const Compare = ({ selectedCars, maxCount, setMaxCount }: CompareProps) =
     { subject: 'Life Exp.', key: 'maintenanceRiskLifeExpectancy', fullMark: 100 },
   ];
 
-  const dimensions = showAdvanced ? [...basicDims, ...advancedDims] : basicDims;
+  const dimensions = useMemo(() => {
+    if (!showAdvanced) return basicDims;
+    
+    // Interleave to preserve angular position of basic dimensions
+    // 5 axes -> 0, 72, 144...
+    // 10 axes -> 0, 36, 72, 108...
+    // By placing Basic at 0, 2, 4... they land on 0, 72, 144...
+    const interleaved: Array<{ subject: string; key: string; fullMark: number }> = [];
+    const len = Math.max(basicDims.length, advancedDims.length);
+    for (let i = 0; i < len; i++) {
+        if (i < basicDims.length) interleaved.push(basicDims[i]);
+        if (i < advancedDims.length) interleaved.push(advancedDims[i]);
+    }
+    return interleaved;
+  }, [showAdvanced]);
 
   const chartData = dimensions.map((dim) => {
     const point: any = { subject: dim.subject, fullMark: 100 };
