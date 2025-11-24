@@ -4,6 +4,6 @@
 **Prerequisites:**  Node.js
 
 1. Install dependencies:
-   `npm ci`
+   `npm install`
 2. Run the app:
    `npm run dev`
