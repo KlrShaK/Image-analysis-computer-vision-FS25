@@ -178,7 +178,7 @@ const runDBSCAN = (vectors: number[][], epsilon: number, minPts: number): number
     let clusterIdx = 0; // Start clusters at 0
 
     const getNeighbors = (idx: number) => {
-        const neighbors = [];
+        const neighbors: number[] = [];
         for(let i=0; i<n; i++) {
             if (i === idx) continue;
             if (calculateDistance(vectors[idx], vectors[i]) <= epsilon) {

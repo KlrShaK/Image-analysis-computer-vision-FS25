@@ -41,7 +41,7 @@ const parseCSV = (csv: string): any[] => {
 
   // Robust header splitting, handling optional quotes
   const headers = lines[0].split(',').map(h => h.trim().replace(/^"|"$/g, ''));
-  const data = [];
+  const data: any[] = [];
 
   for (let i = 1; i < lines.length; i++) {
     const row: string[] = [];

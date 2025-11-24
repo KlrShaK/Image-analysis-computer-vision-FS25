@@ -21,7 +21,7 @@ export const Assess = ({ cars, globalSelection, compareCars, setGlobalSelection 
   const data = useMemo(() => {
     return cars.map(car => {
       const compareIndex = compareCars.findIndex(c => c.id === car.id);
-      let assignedColor = null;
+      let assignedColor: string | null = null;
       if (compareIndex !== -1) {
           assignedColor = colors[compareIndex % colors.length];
       }
