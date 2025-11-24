@@ -15,7 +15,7 @@ export const Assess = ({ cars, globalSelection, compareCars }: AssessProps) => {
 
   const data = cars.map(car => {
     const compareIndex = compareCars.findIndex(c => c.id === car.id);
-   let assignedColor: string | null = null;
+    let assignedColor = null;
     if (compareIndex !== -1) {
         assignedColor = colors[compareIndex % colors.length];
     }
@@ -25,6 +25,8 @@ export const Assess = ({ cars, globalSelection, compareCars }: AssessProps) => {
       name: `${car.year} ${car.manufacturer} ${car.model}`,
       score: car.lifestyle[attribute],
       confidence: car.confidence[attribute],
+      reasoning: car.reasoning[attribute as keyof typeof car.reasoning], // Pass reasoning
+      extendedStats: car.extendedStats[attribute as keyof typeof car.extendedStats], // Pass detailed stats
       selected: globalSelection.includes(car.id),
       assignedColor
     };
@@ -65,11 +67,31 @@ export const Assess = ({ cars, globalSelection, compareCars }: AssessProps) => {
                     if (active && payload && payload.length) {
                         const d = payload[0].payload;
                         return (
-                            <div className="bg-white p-2 border border-slate-200 shadow-lg rounded text-xs">
-                                <p className="font-bold">{d.name}</p>
-                                <p>Score: {d.score.toFixed(0)}</p>
-                                <p>Confidence: {(d.confidence * 100).toFixed(1)}%</p>
-                                {d.assignedColor && <p className="text-[10px] text-slate-400 mt-1 uppercase tracking-wider font-bold">Compared</p>}
+                            <div className="bg-white p-3 border border-slate-200 shadow-xl rounded text-xs max-w-[300px] z-50">
+                                <p className="font-bold text-slate-800 mb-1">{d.name}</p>
+                                <div className="grid grid-cols-2 gap-2 mb-2">
+                                    <p className="text-slate-600">Score: <span className="font-mono font-bold text-slate-800">{d.score.toFixed(0)}</span></p>
+                                    <p className="text-slate-600">Conf: <span className="font-mono font-bold text-slate-800">{(d.confidence * 100).toFixed(0)}%</span></p>
+                                </div>
+                                
+                                {d.extendedStats && (
+                                    <div className="bg-slate-50 p-2 mb-2 rounded border border-slate-100 grid grid-cols-2 gap-x-2 gap-y-1 text-[10px]">
+                                        <div className="col-span-2 font-bold text-slate-500 uppercase text-[9px] border-b border-slate-200 pb-0.5 mb-1">Judge Stats</div>
+                                        <span className="text-slate-500">Best Model:</span> <span className="font-medium text-slate-800 text-right">{d.extendedStats.judgeModel}</span>
+                                        <span className="text-slate-500">Judge Score:</span> <span className="font-medium text-slate-800 text-right">{d.extendedStats.judgeScore}</span>
+                                        <span className="text-slate-500">Judge Conf:</span> <span className="font-medium text-slate-800 text-right">{d.extendedStats.judgeConfidence}%</span>
+                                        
+                                        <div className="col-span-2 font-bold text-slate-500 uppercase text-[9px] border-b border-slate-200 pb-0.5 mb-1 mt-1">Aggregate</div>
+                                        <span className="text-slate-500">Avg Score:</span> <span className="font-medium text-slate-800 text-right">{d.extendedStats.averageScore.toFixed(1)}</span>
+                                        <span className="text-slate-500">Avg Conf:</span> <span className="font-medium text-slate-800 text-right">{d.extendedStats.averageConfidence.toFixed(1)}%</span>
+                                    </div>
+                                )}
+
+                                <div className="p-2 bg-blue-50/30 rounded border border-blue-100 text-[10px] leading-relaxed text-slate-600">
+                                    <span className="font-bold text-blue-500 uppercase text-[9px] block mb-1">Reasoning</span>
+                                    {d.reasoning}
+                                </div>
+                                {d.assignedColor && <p className="text-[10px] text-amber-600 mt-2 uppercase tracking-wider font-bold">★ Compared Item</p>}
                             </div>
                         );
                     }
@@ -103,7 +125,7 @@ export const Assess = ({ cars, globalSelection, compareCars }: AssessProps) => {
          </ResponsiveContainer>
        </div>
        <div className="text-[9px] text-slate-400 text-center mt-1">
-          Visualizing relationship between Attribute Value and Model Confidence. Outliers (Low Confidence) may need review.
+          Visualizing relationship between Attribute Value and Model Confidence. Outliers (Low Confidence) may need review. Hover points for detailed AI reasoning.
        </div>
     </div>
   );

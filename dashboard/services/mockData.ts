@@ -1,5 +1,5 @@
 
-import { Car, LifestyleAttributes, AttributeConfidence } from '../types';
+import { Car, LifestyleAttributes, AttributeConfidence, AttributeReasoning, AttributeStats } from '../types';
 
 const MANUFACTURERS = ['ford', 'chevrolet', 'toyota', 'honda', 'nissan', 'jeep', 'ram', 'bmw', 'mercedes-benz', 'subaru'];
 const TYPES = ['sedan', 'SUV', 'pickup', 'truck', 'coupe', 'hatchback', 'wagon', 'van'];
@@ -157,6 +157,45 @@ const getEmbedding = (type: string): [number, number] => {
   ];
 }
 
+// Helper to generate mock reasoning text that mimics the provided structure
+const generateReasoning = (car: any, attr: string, score: number, conf: number): string => {
+   const models = ['gpt-4o-mini', 'gpt-5-mini', 'baseline'];
+   const s1 = Math.round(Math.max(0, Math.min(100, score + (Math.random() * 10 - 5))));
+   const s2 = Math.round(Math.max(0, Math.min(100, score + (Math.random() * 10 - 5))));
+   const s3 = Math.round(Math.max(0, Math.min(100, (s1 + s2)/2)));
+   
+   const attrName = attr.replace(/([A-Z])/g, ' $1').toLowerCase();
+   
+   return `The listing is for a ${car.year} ${car.manufacturer} ${car.model} with ${car.odometer} miles. For ${attrName}, we analyzed condition, type, and specs. Thus: 1. ${models[0]} (score ${s1}) - emphasizes specific features found in description. 2. ${models[1]} (score ${s2}) - considers age and mileage impact. 3. ${models[2]} (score ${s3}) - average consensus. Own final score: ${Math.round(score)}/100. Confidence: ${Math.round(conf * 100)}/100 (driven by model agreement and clear data availability).`;
+};
+
+// Helper to generate extended stats (Judge Model, Scores, etc.)
+const generateStats = (score: number, conf: number): AttributeStats => {
+   const models = ['gpt-4o-mini', 'gpt-5-mini', 'gpt-4o'];
+   const judgeModel = models[Math.floor(Math.random() * models.length)];
+   
+   // Judge score is usually the final score
+   const judgeScore = Math.round(score); 
+   // Judge confidence is the final confidence
+   const judgeConfidence = Math.round(conf * 100); 
+
+   // Average score slightly varies from the judge score
+   const noise = (Math.random() * 12) - 6;
+   const averageScore = Math.max(0, Math.min(100, score + noise));
+   
+   // Average confidence slightly varies
+   const confNoise = (Math.random() * 10) - 5;
+   const averageConfidence = Math.max(0, Math.min(100, judgeConfidence + confNoise));
+
+   return {
+       judgeModel,
+       judgeScore,
+       judgeConfidence,
+       averageScore,
+       averageConfidence
+   };
+};
+
 const enrichCar = (rawCar: any, index: number, isRealCsvData: boolean): Car => {
   // Ensure numbers are numbers
   const price = Number(rawCar.price);
@@ -227,6 +266,24 @@ const enrichCar = (rawCar: any, index: number, isRealCsvData: boolean): Car => {
 
   const { lifestyle, confidence } = lifestyleData;
 
+  // Generate Reasoning Mock Data
+  const reasoning: AttributeReasoning = {
+      urbanPracticality: generateReasoning(rawCar, 'urbanPracticality', lifestyle.urbanPracticality, confidence.urbanPracticality),
+      longTripComfort: generateReasoning(rawCar, 'longTripComfort', lifestyle.longTripComfort, confidence.longTripComfort),
+      familyFriendliness: generateReasoning(rawCar, 'familyFriendliness', lifestyle.familyFriendliness, confidence.familyFriendliness),
+      ecoImage: generateReasoning(rawCar, 'ecoImage', lifestyle.ecoImage, confidence.ecoImage),
+      maintenanceRisk: generateReasoning(rawCar, 'maintenanceRisk', lifestyle.maintenanceRisk, confidence.maintenanceRisk),
+  };
+  
+  // Generate Detailed Stats Mock Data
+  const extendedStats = {
+      urbanPracticality: generateStats(lifestyle.urbanPracticality, confidence.urbanPracticality),
+      longTripComfort: generateStats(lifestyle.longTripComfort, confidence.longTripComfort),
+      familyFriendliness: generateStats(lifestyle.familyFriendliness, confidence.familyFriendliness),
+      ecoImage: generateStats(lifestyle.ecoImage, confidence.ecoImage),
+      maintenanceRisk: generateStats(lifestyle.maintenanceRisk, confidence.maintenanceRisk),
+  };
+
   const embedding = getEmbedding(type);
   const clusterGroup = TYPES.indexOf(type);
 
@@ -255,6 +312,8 @@ const enrichCar = (rawCar: any, index: number, isRealCsvData: boolean): Car => {
     description: rawCar.description || '',
     lifestyle,
     confidence,
+    reasoning,
+    extendedStats,
     clusterGroup,
     embedding,
     pcaFeatures: {

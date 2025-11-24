@@ -22,6 +22,22 @@ export interface AttributeConfidence {
   maintenanceRisk: number;
 }
 
+export interface AttributeReasoning {
+  urbanPracticality: string;
+  longTripComfort: string;
+  familyFriendliness: string;
+  ecoImage: string;
+  maintenanceRisk: string;
+}
+
+export interface AttributeStats {
+  judgeModel: string;
+  judgeScore: number;
+  judgeConfidence: number;
+  averageScore: number;
+  averageConfidence: number;
+}
+
 export interface Car {
   id: string;
   year: number;
@@ -37,6 +53,14 @@ export interface Car {
   description: string;
   lifestyle: LifestyleAttributes;
   confidence: AttributeConfidence;
+  reasoning: AttributeReasoning; // Reasoning text for each attribute
+  extendedStats: {
+    urbanPracticality: AttributeStats;
+    longTripComfort: AttributeStats;
+    familyFriendliness: AttributeStats;
+    ecoImage: AttributeStats;
+    maintenanceRisk: AttributeStats;
+  };
   clusterGroup: number; // For summarization task
   embedding: [number, number]; // For 2D projection (t-SNE)
   pcaFeatures: { component1: number, component2: number }; // For PCA visualization
