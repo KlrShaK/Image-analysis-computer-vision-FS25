@@ -290,7 +290,7 @@ export const Summarize = ({ cars, globalSelection, setGlobalSelection, compareLi
           }
       } else {
           // Expanded search for DBSCAN
-          const epsSteps = [];
+          const epsSteps: number[] = [];
           for(let e = 0.05; e <= 0.6; e += 0.05) epsSteps.push(e);
           
           for (const eps of epsSteps) {
