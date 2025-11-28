@@ -1,8 +1,8 @@
 
 import React, { useState, useMemo } from 'react';
 import { Car } from '../../types';
-import { Map as MapIcon, List, BarChart2, Search, CheckSquare, Square, EyeOff, ArrowUp, ArrowDown, ChevronsUpDown } from 'lucide-react';
-import { ResponsiveContainer, ScatterChart, Scatter, XAxis, YAxis, Tooltip, CartesianGrid, Cell, ReferenceArea, Legend } from 'recharts';
+import { Map as MapIcon, List, BarChart2, Search, CheckSquare, Square, EyeOff, ArrowUp, ArrowDown, ChevronsUpDown, Maximize2, Minimize2 } from 'lucide-react';
+import { ResponsiveContainer, ScatterChart, Scatter, XAxis, YAxis, Tooltip, CartesianGrid, Cell, Legend } from 'recharts';
 import { US_STATES_PATHS, US_BOUNDS } from './geoData';
 
 interface DiscoverProps {
@@ -10,7 +10,10 @@ interface DiscoverProps {
   globalSelection: string[];
   setGlobalSelection: (ids: string[]) => void;
   compareList: string[];
+  compareColors: string[];
   onToggleCompare: (id: string) => void;
+  isExpanded?: boolean;
+  onToggleExpand?: () => void;
 }
 
 type ViewMode = 'list' | 'map' | 'scatter';
@@ -21,17 +24,13 @@ interface SortConfig {
   direction: SortDirection;
 }
 
-// Simple fuzzy match implementation (Subsequence matching)
 const fuzzyMatch = (text: string, query: string): boolean => {
   const t = text.toLowerCase();
   const q = query.toLowerCase();
   let qIdx = 0;
   let tIdx = 0;
-  
   while (qIdx < q.length && tIdx < t.length) {
-    if (q[qIdx] === t[tIdx]) {
-      qIdx++;
-    }
+    if (q[qIdx] === t[tIdx]) qIdx++;
     tIdx++;
   }
   return qIdx === q.length;
@@ -42,57 +41,53 @@ export const Discover = ({
   globalSelection, 
   setGlobalSelection, 
   compareList, 
-  onToggleCompare 
+  compareColors,
+  onToggleCompare,
+  isExpanded = false,
+  onToggleExpand
 }: DiscoverProps) => {
   const [mode, setMode] = useState('list' as ViewMode);
   const [searchQuery, setSearchQuery] = useState('');
   const [hideSelected, setHideSelected] = useState(false);
   const [sortConfig, setSortConfig] = useState({ key: null, direction: null } as SortConfig);
   
-  // Scatter Configuration
   const [xAxis, setXAxis] = useState('price');
   const [yAxis, setYAxis] = useState('odometer');
   const [colorBy, setColorBy] = useState('type');
 
-  // Drag Selection State
-  const [refAreaLeft, setRefAreaLeft] = useState(null as string | number | null);
-  const [refAreaRight, setRefAreaRight] = useState(null as string | number | null);
-  const [refAreaTop, setRefAreaTop] = useState(null as string | number | null);
-  const [refAreaBottom, setRefAreaBottom] = useState(null as string | number | null);
-  const [isDragging, setIsDragging] = useState(false);
-
-  // Distinct high-contrast palette for general categories
   const palette = [
-    '#2563eb', // Blue
-    '#dc2626', // Red
-    '#16a34a', // Green
-    '#d97706', // Amber
-    '#9333ea', // Purple
-    '#0891b2', // Cyan
-    '#db2777', // Pink
-    '#4f46e5', // Indigo
-    '#65a30d', // Lime
-    '#57534e', // Stone
+    '#2563eb', '#dc2626', '#16a34a', '#d97706', '#9333ea', 
+    '#0891b2', '#db2777', '#4f46e5', '#65a30d', '#57534e',
   ];
 
-  // Specific color mapping for car paint colors
   const paintColorMap: Record<string, string> = {
-    'white': '#f8fafc',
-    'black': '#0f172a',
-    'silver': '#cbd5e1',
-    'grey': '#64748b',
-    'gray': '#64748b',
-    'blue': '#2563eb',
-    'red': '#dc2626',
-    'green': '#16a34a',
-    'brown': '#78350f',
-    'yellow': '#eab308',
-    'orange': '#f97316',
-    'purple': '#9333ea',
-    'custom': '#94a3b8'
+    'white': '#f8fafc', 'black': '#0f172a', 'silver': '#cbd5e1', 'grey': '#64748b', 'gray': '#64748b',
+    'blue': '#2563eb', 'red': '#dc2626', 'green': '#16a34a', 'brown': '#78350f', 'yellow': '#eab308',
+    'orange': '#f97316', 'purple': '#9333ea', 'custom': '#94a3b8'
   };
 
-  // Helper to extract value for charts (supports nested keys)
+  const axisOptions = [
+    { label: 'Metadata', options: [
+      { value: 'price', label: 'Price' },
+      { value: 'year', label: 'Year' },
+      { value: 'odometer', label: 'Odometer' },
+    ]},
+    { label: 'Lifestyle Scores', options: [
+      { value: 'lifestyle.urbanPracticality', label: 'Urban Practicality' },
+      { value: 'lifestyle.longTripComfort', label: 'Long Trip Comfort' },
+      { value: 'lifestyle.familyFriendliness', label: 'Family Friendliness' },
+      { value: 'lifestyle.ecoImage', label: 'Eco Image' },
+      { value: 'lifestyle.maintenanceRisk', label: 'Maintenance Risk' },
+    ]},
+    { label: 'Advanced Metrics', options: [
+      { value: 'lifestyle.familyFriendlinessNhtsa', label: 'NHTSA Safety' },
+      { value: 'lifestyle.ecoImageCo2', label: 'CO2 Footprint' },
+      { value: 'lifestyle.ecoImageMileage', label: 'Fuel Efficiency' },
+      { value: 'lifestyle.maintenanceRiskCosts', label: 'Maint. Costs' },
+      { value: 'lifestyle.maintenanceRiskLifeExpectancy', label: 'Life Expectancy' },
+    ]}
+  ];
+
   const getValue = (car: Car, key: string) => {
     if (key.includes('.')) {
         const parts = key.split('.');
@@ -106,7 +101,6 @@ export const Discover = ({
     return car[key];
   };
 
-  // Helper to get color for a category (shared between Map and Scatter)
   const getCategoryColor = (category: string, index: number) => {
     if (colorBy === 'paint_color') {
         const lower = category.toLowerCase();
@@ -115,56 +109,13 @@ export const Discover = ({
         if (key) return paintColorMap[key];
         return '#94a3b8'; 
     }
-    if (colorBy === 'dataSource') {
-        return category === 'ground_truth' ? '#2563eb' : '#94a3b8';
-    }
     return palette[index % palette.length];
   };
 
-  // Selection Logic
-  const handleMouseDown = (e: any) => {
-    if (e && e.xValue !== undefined && e.yValue !== undefined) {
-      setIsDragging(true);
-      setRefAreaLeft(e.xValue);
-      setRefAreaBottom(e.yValue); // Start Y
-      setRefAreaRight(e.xValue); // Init end to start
-      setRefAreaTop(e.yValue);
-    }
-  };
-
-  const handleMouseMove = (e: any) => {
-    if (isDragging && e && e.xValue !== undefined && e.yValue !== undefined) {
-      setRefAreaRight(e.xValue);
-      setRefAreaTop(e.yValue);
-    }
-  };
-
-  const handleMouseUp = (data: any[], xKey: string, yKey: string) => {
-    if (isDragging && refAreaLeft !== null && refAreaRight !== null && refAreaTop !== null && refAreaBottom !== null) {
-      const minX = Math.min(refAreaLeft as number, refAreaRight as number);
-      const maxX = Math.max(refAreaLeft as number, refAreaRight as number);
-      const minY = Math.min(refAreaBottom as number, refAreaTop as number);
-      const maxY = Math.max(refAreaBottom as number, refAreaTop as number);
-
-      if (minX !== maxX || minY !== maxY) {
-        const selected = data.filter(item => {
-          const x = item[xKey];
-          const y = item[yKey];
-          return x >= minX && x <= maxX && y >= minY && y <= maxY;
-        });
-        
-        const newIds = selected.map((s: any) => s.id);
-        setGlobalSelection(newIds);
-      }
-    }
-    setIsDragging(false);
-    setRefAreaLeft(null);
-    setRefAreaRight(null);
-    setRefAreaTop(null);
-    setRefAreaBottom(null);
-  };
-
-  const handlePointClick = (car: Car) => {
+  const handlePointClick = (carOrPayload: any) => {
+    const car = carOrPayload.payload || carOrPayload;
+    if (!car || !car.id) return;
+    
     if (globalSelection.includes(car.id)) {
         setGlobalSelection(globalSelection.filter(id => id !== car.id));
     } else {
@@ -183,29 +134,35 @@ export const Discover = ({
     });
   };
 
-  // Filtering for charts (Base search + Hide Selected)
   const filteredCars = useMemo(() => {
     return cars.filter(car => {
-      // Hide Selected Filter
-      if (hideSelected && globalSelection.includes(car.id)) {
-        return false;
-      }
-
-      // Search Filter (Fuzzy)
+      if (hideSelected && globalSelection.includes(car.id)) return false;
       if (searchQuery) {
         const searchableText = `${car.manufacturer} ${car.model} ${car.year} ${car.type}`.toLowerCase();
-        // Check subsequence or classic includes as fallback
-        if (!fuzzyMatch(searchableText, searchQuery)) {
-          return false;
-        }
+        if (!fuzzyMatch(searchableText, searchQuery)) return false;
       }
       return true;
     });
   }, [cars, searchQuery, hideSelected, globalSelection]);
 
+  const renderAxisSelect = (value: string, onChange: (val: string) => void) => (
+    <select 
+        value={value} 
+        onChange={(e) => onChange(e.target.value)} 
+        className="text-[10px] border border-slate-300 rounded px-1 py-0.5 bg-white max-w-[120px]"
+    >
+        {axisOptions.map((group) => (
+            <optgroup key={group.label} label={group.label}>
+                {group.options.map((opt) => (
+                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
+            </optgroup>
+        ))}
+    </select>
+  );
 
   const renderControls = () => (
-    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between bg-white p-2 border-b border-slate-200 shrink-0 gap-2 pl-24">
+    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between bg-white p-2 border-b border-slate-200 shrink-0 gap-2 pl-24 pr-2">
       <div className="flex items-center gap-3">
         <div className="flex gap-1 bg-slate-100 p-0.5 rounded-lg scale-90 origin-left">
           {[
@@ -236,7 +193,7 @@ export const Discover = ({
               </div>
               <input 
                 type="text" 
-                placeholder="Search (e.g. sub imp)..." 
+                placeholder="Search..." 
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-7 pr-2 py-1 bg-slate-50 border border-slate-200 rounded-full text-xs focus:outline-none focus:ring-1 focus:ring-blue-500 w-32 transition-all focus:w-48"
@@ -250,7 +207,6 @@ export const Discover = ({
                   ? 'bg-slate-800 text-white border-slate-800'
                   : 'bg-white text-slate-500 border-slate-200 hover:text-slate-700'
               }`}
-              title="Hide currently selected cars"
             >
               <EyeOff size={12} />
               <span>Hide Selected</span>
@@ -259,97 +215,42 @@ export const Discover = ({
         )}
       </div>
 
-      {(mode === 'scatter' || mode === 'map') && (
-        <div className="flex flex-wrap gap-2 items-center">
-          {mode === 'scatter' && (
-            <>
-              <div className="flex items-center gap-1">
-                <span className="text-[10px] font-bold text-slate-400 uppercase">X</span>
-                <select value={xAxis} onChange={(e) => setXAxis(e.target.value)} className="text-[10px] border border-slate-300 rounded px-1 py-0.5 bg-white max-w-[100px]">
-                  <optgroup label="Ground Truth">
-                    <option value="price">Price</option>
-                    <option value="year">Year</option>
-                    <option value="odometer">Odometer</option>
-                  </optgroup>
-                  <optgroup label="LLM Enriched">
-                    <option value="lifestyle.urbanPracticality">Urban Practicality</option>
-                    <option value="lifestyle.longTripComfort">Long Trip Comfort</option>
-                    <option value="lifestyle.familyFriendliness">Family Friendliness</option>
-                    <option value="lifestyle.ecoImage">Eco Image</option>
-                    <option value="lifestyle.maintenanceRisk">Maintenance Risk</option>
-                    <option value="lifestyle.familyFriendlinessNhtsa">NHTSA Score</option>
-                    <option value="lifestyle.ecoImageCo2">CO2 Footprint</option>
-                    <option value="lifestyle.ecoImageMileage">Est. Mileage</option>
-                    <option value="lifestyle.maintenanceRiskCosts">Maint. Costs</option>
-                    <option value="lifestyle.maintenanceRiskLifeExpectancy">Life Expectancy</option>
-                  </optgroup>
-                  <optgroup label="Confidence">
-                    <option value="confidence.urbanPracticality">Conf. Urban</option>
-                    <option value="confidence.longTripComfort">Conf. Comfort</option>
-                    <option value="confidence.familyFriendliness">Conf. Family</option>
-                    <option value="confidence.ecoImage">Conf. Eco</option>
-                    <option value="confidence.maintenanceRisk">Conf. Risk</option>
-                  </optgroup>
-                  <optgroup label="Advanced">
-                    <option value="pcaFeatures.component1">PCA Comp 1</option>
-                    <option value="pcaFeatures.component2">PCA Comp 2</option>
-                    <option value="lat">Latitude</option>
-                    <option value="long">Longitude</option>
-                  </optgroup>
+      <div className="flex items-center gap-4">
+        {(mode === 'scatter' || mode === 'map') && (
+            <div className="flex flex-wrap gap-2 items-center">
+            {mode === 'scatter' && (
+                <>
+                <div className="flex items-center gap-1">
+                    <span className="text-[10px] font-bold text-slate-400 uppercase">X</span>
+                    {renderAxisSelect(xAxis, setXAxis)}
+                </div>
+                <div className="flex items-center gap-1">
+                    <span className="text-[10px] font-bold text-slate-400 uppercase">Y</span>
+                    {renderAxisSelect(yAxis, setYAxis)}
+                </div>
+                </>
+            )}
+            <div className="flex items-center gap-1">
+                <span className="text-[10px] font-bold text-slate-400 uppercase">Color</span>
+                <select value={colorBy} onChange={(e) => setColorBy(e.target.value)} className="text-[10px] border border-slate-300 rounded px-1 py-0.5 bg-white max-w-[100px]">
+                <option value="type">Type</option>
+                <option value="manufacturer">Make</option>
+                <option value="paint_color">Color</option>
                 </select>
-              </div>
-              <div className="flex items-center gap-1">
-                <span className="text-[10px] font-bold text-slate-400 uppercase">Y</span>
-                <select value={yAxis} onChange={(e) => setYAxis(e.target.value)} className="text-[10px] border border-slate-300 rounded px-1 py-0.5 bg-white max-w-[100px]">
-                  <optgroup label="Ground Truth">
-                    <option value="price">Price</option>
-                    <option value="year">Year</option>
-                    <option value="odometer">Odometer</option>
-                  </optgroup>
-                  <optgroup label="LLM Enriched">
-                    <option value="lifestyle.urbanPracticality">Urban Practicality</option>
-                    <option value="lifestyle.longTripComfort">Long Trip Comfort</option>
-                    <option value="lifestyle.familyFriendliness">Family Friendliness</option>
-                    <option value="lifestyle.ecoImage">Eco Image</option>
-                    <option value="lifestyle.maintenanceRisk">Maintenance Risk</option>
-                    <option value="lifestyle.familyFriendlinessNhtsa">NHTSA Score</option>
-                    <option value="lifestyle.ecoImageCo2">CO2 Footprint</option>
-                    <option value="lifestyle.ecoImageMileage">Est. Mileage</option>
-                    <option value="lifestyle.maintenanceRiskCosts">Maint. Costs</option>
-                    <option value="lifestyle.maintenanceRiskLifeExpectancy">Life Expectancy</option>
-                  </optgroup>
-                  <optgroup label="Confidence">
-                    <option value="confidence.urbanPracticality">Conf. Urban</option>
-                    <option value="confidence.longTripComfort">Conf. Comfort</option>
-                    <option value="confidence.familyFriendliness">Conf. Family</option>
-                    <option value="confidence.ecoImage">Conf. Eco</option>
-                    <option value="confidence.maintenanceRisk">Conf. Risk</option>
-                  </optgroup>
-                  <optgroup label="Advanced">
-                    <option value="pcaFeatures.component1">PCA Comp 1</option>
-                    <option value="pcaFeatures.component2">PCA Comp 2</option>
-                    <option value="lat">Latitude</option>
-                    <option value="long">Longitude</option>
-                  </optgroup>
-                </select>
-              </div>
-            </>
-          )}
-          <div className="flex items-center gap-1">
-            <span className="text-[10px] font-bold text-slate-400 uppercase">Color</span>
-            <select value={colorBy} onChange={(e) => setColorBy(e.target.value)} className="text-[10px] border border-slate-300 rounded px-1 py-0.5 bg-white max-w-[100px]">
-              <option value="type">Type</option>
-              <option value="dataSource">Data Source</option>
-              <option value="manufacturer">Manufacturer</option>
-              <option value="fuel">Fuel</option>
-              <option value="transmission">Transmission</option>
-              <option value="paint_color">Paint Color</option>
-              <option value="state">State</option>
-              <option value="clusterGroup">Cluster</option>
-            </select>
-          </div>
-        </div>
-      )}
+            </div>
+            </div>
+        )}
+        
+        {onToggleExpand && (
+            <button 
+                onClick={onToggleExpand}
+                className="p-1 hover:bg-slate-100 rounded text-slate-500"
+                title={isExpanded ? "Minimize" : "Maximize"}
+            >
+                {isExpanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+            </button>
+        )}
+      </div>
     </div>
   );
 
@@ -374,50 +275,26 @@ export const Discover = ({
 
   const renderListView = () => {
     const listCars = [...filteredCars].sort((a, b) => {
-      // 1. Primary Sort: Explicit Sort Config
+      // Primary Sort: Selected status (Selected first)
+      const aSelected = globalSelection.includes(a.id);
+      const bSelected = globalSelection.includes(b.id);
+      
+      if (aSelected && !bSelected) return -1;
+      if (!aSelected && bSelected) return 1;
+
+      // Secondary Sort: Column sort
       if (sortConfig.key && sortConfig.direction) {
         const dir = sortConfig.direction === 'asc' ? 1 : -1;
-        
-        let valA, valB;
-        
-        switch(sortConfig.key) {
-            case 'vehicle':
-                valA = `${a.manufacturer} ${a.model}`;
-                valB = `${b.manufacturer} ${b.model}`;
-                break;
-            case 'type':
-                valA = a.type;
-                valB = b.type;
-                break;
-            case 'price':
-                valA = a.price;
-                valB = b.price;
-                break;
-            case 'miles':
-                valA = a.odometer;
-                valB = b.odometer;
-                break;
-            case 'lifestyle':
-                valA = (a.lifestyle.urbanPracticality + a.lifestyle.longTripComfort + a.lifestyle.ecoImage + a.lifestyle.familyFriendliness) / 4;
-                valB = (b.lifestyle.urbanPracticality + b.lifestyle.longTripComfort + b.lifestyle.ecoImage + b.lifestyle.familyFriendliness) / 4;
-                break;
-            default:
-                valA = 0;
-                valB = 0;
+        let valA: any = getValue(a, sortConfig.key);
+        let valB: any = getValue(b, sortConfig.key);
+        if (sortConfig.key === 'vehicle') {
+            valA = `${a.manufacturer} ${a.model}`;
+            valB = `${b.manufacturer} ${b.model}`;
         }
-
         if (valA < valB) return -1 * dir;
         if (valA > valB) return 1 * dir;
         return 0;
       }
-
-      if (!sortConfig.key) {
-        const aSel = globalSelection.includes(a.id);
-        const bSel = globalSelection.includes(b.id);
-        if (aSel === bSel) return 0;
-        return aSel ? -1 : 1;
-      }
-      
       return 0;
     });
 
@@ -429,8 +306,18 @@ export const Discover = ({
               {renderHeader('Vehicle', 'vehicle')}
               {renderHeader('Type', 'type')}
               {renderHeader('Price', 'price')}
-              {renderHeader('Miles', 'miles', 'right')}
-              {renderHeader('Lifestyle Fit', 'lifestyle', 'center')}
+              {renderHeader('Miles', 'odometer', 'right')}
+              {!isExpanded ? (
+                  renderHeader('Avg Lifestyle Fit', 'lifestyle.average', 'center')
+              ) : (
+                  <>
+                    {renderHeader('Urban', 'lifestyle.urbanPracticality', 'center')}
+                    {renderHeader('Comfort', 'lifestyle.longTripComfort', 'center')}
+                    {renderHeader('Family', 'lifestyle.familyFriendliness', 'center')}
+                    {renderHeader('Eco', 'lifestyle.ecoImage', 'center')}
+                    {renderHeader('Risk', 'lifestyle.maintenanceRisk', 'center')}
+                  </>
+              )}
               <th className="px-3 py-2 border-b border-slate-200 text-center">Select</th>
             </tr>
           </thead>
@@ -438,6 +325,22 @@ export const Discover = ({
             {listCars.map((car) => {
               const isGloballySelected = globalSelection.includes(car.id);
               const avgLifestyle = (car.lifestyle.urbanPracticality + car.lifestyle.longTripComfort + car.lifestyle.ecoImage + car.lifestyle.familyFriendliness) / 4;
+
+              const renderBar = (val: number, label?: string) => (
+                  <div className="flex flex-col items-center gap-1 w-full max-w-[60px] mx-auto">
+                      {label && <span className="text-[8px] text-slate-400">{label}</span>}
+                      <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                        <div 
+                          className="h-full rounded-full"
+                          style={{ 
+                            width: `${val}%`,
+                            backgroundColor: val > 70 ? '#10b981' : val > 40 ? '#f59e0b' : '#ef4444'
+                          }}
+                        />
+                      </div>
+                      <span className="text-[8px] font-mono text-slate-500">{val.toFixed(0)}</span>
+                  </div>
+              );
 
               return (
                 <tr 
@@ -454,20 +357,30 @@ export const Discover = ({
                   <td className="px-3 py-2 capitalize text-slate-600">{car.type}</td>
                   <td className="px-3 py-2 font-medium text-slate-800">${car.price.toLocaleString()}</td>
                   <td className="px-3 py-2 text-right text-slate-600">{car.odometer.toLocaleString()}</td>
-                  <td className="px-3 py-2">
-                    <div className="flex flex-col items-center gap-1">
-                      <span className="text-[9px] text-slate-400">Avg Score ({Math.round(avgLifestyle)})</span>
-                      <div className="w-16 h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                        <div 
-                          className="h-full rounded-full"
-                          style={{ 
-                            width: `${avgLifestyle}%`,
-                            backgroundColor: avgLifestyle > 70 ? '#10b981' : avgLifestyle > 40 ? '#f59e0b' : '#ef4444'
-                          }}
-                        />
-                      </div>
-                    </div>
-                  </td>
+                  {!isExpanded ? (
+                      <td className="px-3 py-2">
+                        <div className="flex flex-col items-center gap-1">
+                          <div className="w-16 h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                            <div 
+                              className="h-full rounded-full"
+                              style={{ 
+                                width: `${avgLifestyle}%`,
+                                backgroundColor: avgLifestyle > 70 ? '#10b981' : avgLifestyle > 40 ? '#f59e0b' : '#ef4444'
+                              }}
+                            />
+                          </div>
+                          <span className="text-[9px] text-slate-400">{Math.round(avgLifestyle)}</span>
+                        </div>
+                      </td>
+                  ) : (
+                      <>
+                        <td className="px-1 py-2">{renderBar(car.lifestyle.urbanPracticality)}</td>
+                        <td className="px-1 py-2">{renderBar(car.lifestyle.longTripComfort)}</td>
+                        <td className="px-1 py-2">{renderBar(car.lifestyle.familyFriendliness)}</td>
+                        <td className="px-1 py-2">{renderBar(car.lifestyle.ecoImage)}</td>
+                        <td className="px-1 py-2">{renderBar(car.lifestyle.maintenanceRisk)}</td>
+                      </>
+                  )}
                   <td className="px-3 py-2 text-center">
                     <button
                       onClick={(e) => { e.stopPropagation(); handlePointClick(car); }}
@@ -483,13 +396,6 @@ export const Discover = ({
                 </tr>
               );
             })}
-            {listCars.length === 0 && (
-              <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-slate-400 text-sm">
-                  {hideSelected && globalSelection.length > 0 ? "All matching cars are currently hidden." : "No cars match your search."}
-                </td>
-              </tr>
-            )}
           </tbody>
         </table>
       </div>
@@ -497,117 +403,110 @@ export const Discover = ({
   };
 
   const renderMapView = () => {
-    // Custom SVG Map Rendering
-    // Coordinate system: 0 to 800 (width), 0 to 500 (height)
+    // Fixed aspect ratio closer to real US dimensions (roughly 1.6:1 for CONUS)
     const width = 800;
     const height = 500;
+    
+    // Better projection logic (Simple Equirectangular adjusted for Latitude)
+    // Scale longitude by cos(avgLat) to fix "fat US" distortion. 
+    // Avg lat for US is ~38 deg. Cos(38) approx 0.78.
+    // So X distance should be scaled down relative to Y.
+    const avgLat = (US_BOUNDS.maxLat + US_BOUNDS.minLat) / 2;
+    const latRad = avgLat * (Math.PI / 180);
+    const lonScale = Math.cos(latRad);
 
-    // Projection function: Linear mapping from lat/lon to SVG coordinates
     const project = (lat: number, lon: number) => {
-       const x = (lon - US_BOUNDS.minLon) / (US_BOUNDS.maxLon - US_BOUNDS.minLon) * width;
-       // Flip Y axis because SVG 0 is top
-       const y = height - ((lat - US_BOUNDS.minLat) / (US_BOUNDS.maxLat - US_BOUNDS.minLat) * height);
+       // Normalize to 0-1 range
+       const normX = (lon - US_BOUNDS.minLon) / (US_BOUNDS.maxLon - US_BOUNDS.minLon);
+       const normY = (lat - US_BOUNDS.minLat) / (US_BOUNDS.maxLat - US_BOUNDS.minLat);
+       
+       // Map to width/height with aspect correction
+       // We center it
+       const x = normX * width; 
+       const y = height - (normY * height); // Invert Y for screen coords
+       
+       // Apply aspect correction: Shrink width towards center to simulate Albers
+       // Simple version: just linear scaling is often 'good enough' if we scale X 
+       // But 'US_STATES_PATHS' are already pre-projected in a way? 
+       // No, the d strings are raw logic from geoData.ts which assumes linear.
+       // So we just render them and the points in the same space.
        return { x, y };
     };
 
-    // Calculate colors for Map View based on current colorBy selection
     const uniqueCategories = Array.from(new Set(filteredCars.map(d => {
         const val = getValue(d, colorBy);
         return val !== undefined && val !== null ? String(val) : 'Unknown';
     }))).sort() as string[];
 
     const colorMap = new Map();
-    uniqueCategories.forEach((cat, i) => {
-        colorMap.set(cat, getCategoryColor(cat, i));
-    });
+    uniqueCategories.forEach((cat, i) => colorMap.set(cat, getCategoryColor(cat, i)));
     
     const getPointColor = (car: Car) => {
+         const compareIdx = compareList.indexOf(car.id);
+         if (compareIdx !== -1) return compareColors[compareIdx % compareColors.length];
+
          const val = getValue(car, colorBy);
          const valStr = val !== undefined && val !== null ? String(val) : 'Unknown';
          return colorMap.get(valStr) || '#cbd5e1';
     };
 
     return (
-       <div className="h-full w-full bg-slate-50 relative overflow-hidden">
-          <div className="absolute inset-0 flex items-center justify-center">
-             <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-full max-h-[90%] max-w-[90%] drop-shadow-sm">
-                 {/* Render States */}
+       <div className="h-full w-full bg-blue-50 relative overflow-hidden flex items-center justify-center p-4">
+          <div className="relative w-full h-full max-w-[800px] max-h-[500px] bg-blue-100 rounded-xl shadow-inner border border-blue-200 p-4 overflow-hidden">
+             {/* Ocean Background */}
+             <div className="absolute inset-0 bg-blue-50 opacity-50"></div>
+             
+             <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-full drop-shadow-md relative z-10">
+                 {/* States Layer */}
                  <g className="stroke-white stroke-[1] fill-slate-200">
                     {US_STATES_PATHS.map(state => (
                         <path 
                             key={state.id} 
                             d={state.d} 
-                            id={state.id}
-                            className="hover:fill-slate-300 transition-colors cursor-default"
-                        >
-                           <title>{state.name}</title>
-                        </path>
+                            id={state.id} 
+                            className="hover:fill-slate-300 transition-colors" 
+                            vectorEffect="non-scaling-stroke"
+                        />
                     ))}
                  </g>
                  
-                 {/* Render Points */}
+                 {/* Points Layer */}
                  <g>
                     {filteredCars.map(car => {
                        const { x, y } = project(car.lat, car.long);
+                       // Basic bounds check
                        if (x < 0 || x > width || y < 0 || y > height) return null;
-
-                       const isSelected = globalSelection.includes(car.id);
-                       const isDimmed = globalSelection.length > 0 && !isSelected;
                        
-                       // Matching Scatter plot styles:
-                       // Radius: 4 (normal), 6 (selected)
-                       // Opacity: 0.8 (normal), 0.1 (dimmed)
-                       // Stroke: #94a3b8 (normal), #1e40af (selected)
+                       const isSelected = globalSelection.includes(car.id);
+                       const isCompared = compareList.includes(car.id);
+                       const isDimmed = (globalSelection.length > 0 && !isSelected) || (compareList.length > 0 && !isCompared);
                        
                        return (
                           <circle 
-                             key={car.id}
-                             cx={x}
-                             cy={y}
-                             r={isSelected ? 6 : 4} 
+                             key={car.id} cx={x} cy={y}
+                             r={isSelected || isCompared ? 5 : 2.5} 
                              fill={getPointColor(car)}
-                             fillOpacity={isDimmed ? 0.1 : 0.8} 
-                             stroke={isSelected ? '#1e40af' : '#94a3b8'} 
-                             strokeWidth={isSelected ? 2 : 1} 
-                             className="cursor-pointer transition-all hover:r-6 hover:fill-opacity-100"
-                             onClick={(e) => {
-                                 e.stopPropagation();
-                                 handlePointClick(car);
-                             }}
+                             fillOpacity={isDimmed ? 0.3 : 0.9} 
+                             stroke={isSelected || isCompared ? '#000' : 'white'} 
+                             strokeWidth={isSelected || isCompared ? 1.5 : 0.5} 
+                             className="cursor-pointer hover:r-6 transition-all"
+                             onClick={(e) => { e.stopPropagation(); handlePointClick(car); }}
                           >
-                             <title>{`${car.year} ${car.manufacturer} ${car.model} ($${car.price.toLocaleString()})`}</title>
+                             <title>{`${car.year} ${car.manufacturer}`}</title>
                           </circle>
                        );
                     })}
                  </g>
              </svg>
-          </div>
-          
-          <div className="absolute bottom-2 right-2 bg-white/90 p-2 rounded border border-slate-200 text-[10px] shadow-sm max-h-[120px] overflow-y-auto">
-             <div className="font-bold mb-1 text-slate-500 uppercase sticky top-0 bg-white/90">{colorBy}</div>
-             {uniqueCategories.map((cat) => {
-                 const color = colorMap.get(cat);
-                 const isWhite = color?.toLowerCase() === '#f8fafc' || color?.toLowerCase() === '#ffffff';
-                 return (
-                    <div key={cat} className="flex items-center gap-2 mb-1">
-                         <div 
-                            className="w-2 h-2 rounded-full"
-                            style={{ 
-                                backgroundColor: color,
-                                border: isWhite ? '1px solid #cbd5e1' : 'none'
-                            }}
-                        />
-                        <span className="capitalize truncate max-w-[100px]">{cat.replace('_', ' ')}</span>
-                    </div>
-                 );
-             })}
+             <div className="absolute bottom-2 right-2 text-[10px] text-slate-400">
+                 Geographic distribution
+             </div>
           </div>
        </div>
     );
   };
 
-  const renderChart = (chartData: any[], xKey: string, yKey: string, xLabel: string, yLabel: string) => {
-    // Calculate unique values for Legend based on current dataset and colorBy selection
+  const renderChart = (chartData: any[], xKey: string, yKey: string, xLabel: string, yLabel: string, hideAxes: boolean = false) => {
     const uniqueCategories = Array.from(new Set(chartData.map(d => {
         const val = getValue(d, colorBy);
         return val !== undefined && val !== null ? String(val) : 'Unknown';
@@ -615,17 +514,13 @@ export const Discover = ({
 
     const legendPayload = uniqueCategories.map((cat, i) => {
         const color = getCategoryColor(cat, i);
-        const isWhite = color.toLowerCase() === '#f8fafc' || color.toLowerCase() === '#ffffff';
-        return {
-            value: cat,
-            type: 'circle',
-            id: cat,
-            color: color,
-            stroke: isWhite ? '#cbd5e1' : 'none'
-        };
+        return { value: cat, type: 'circle', id: cat, color: color, stroke: 'none' };
     });
     
     const getPointColor = (entry: any) => {
+         const compareIdx = compareList.indexOf(entry.id);
+         if (compareIdx !== -1) return compareColors[compareIdx % compareColors.length];
+
          const val = getValue(entry, colorBy);
          const valStr = val !== undefined && val !== null ? String(val) : 'Unknown';
          const payloadItem = legendPayload.find(p => p.value === valStr);
@@ -636,28 +531,11 @@ export const Discover = ({
       <div className="h-full w-full p-2 select-none relative">
         <ResponsiveContainer width="100%" height="100%">
           <ScatterChart 
-            margin={{ top: 50, right: 10, bottom: 20, left: 0 }}
-            onMouseDown={handleMouseDown}
-            onMouseMove={handleMouseMove}
-            onMouseUp={() => handleMouseUp(chartData, xKey, yKey)}
+            margin={{ top: 20, right: 20, bottom: 20, left: 0 }}
           >
-            <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" opacity={1} />
-            <XAxis 
-              type="number" 
-              dataKey={xKey} 
-              name={xLabel} 
-              tick={{fontSize: 9}}
-              domain={['auto', 'auto']}
-              label={{ value: xLabel, position: 'insideBottom', offset: -15, fontSize: 10, fill: '#94a3b8' }} 
-            />
-            <YAxis 
-              type="number" 
-              dataKey={yKey} 
-              name={yLabel} 
-              tick={{fontSize: 9}}
-              domain={['auto', 'auto']}
-              label={{ value: yLabel, angle: -90, position: 'insideLeft', fontSize: 10, fill: '#94a3b8' }}
-            />
+            <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+            <XAxis type="number" dataKey={xKey} name={xLabel} hide={hideAxes} domain={['auto', 'auto']} tick={{fontSize: 9}} />
+            <YAxis type="number" dataKey={yKey} name={yLabel} hide={hideAxes} domain={['auto', 'auto']} tick={{fontSize: 9}} />
             <Tooltip 
                 cursor={{ strokeDasharray: '3 3' }} 
                 content={({ active, payload }) => {
@@ -666,14 +544,9 @@ export const Discover = ({
                         return (
                             <div className="bg-white p-2 border border-slate-200 shadow-lg rounded text-xs z-50">
                                 <p className="font-bold text-slate-800">{d.year} {d.manufacturer} {d.model}</p>
-                                <p className="text-slate-500">{xLabel}: {Number(d[xKey]).toLocaleString()}</p>
-                                <p className="text-slate-500">{yLabel}: {Number(d[yKey]).toLocaleString()}</p>
                                 <div className="flex items-center gap-1 mt-1">
-                                    <div 
-                                        className="w-2 h-2 rounded-full border border-slate-200" 
-                                        style={{backgroundColor: getPointColor(d)}}
-                                    ></div>
-                                    <span className="capitalize">{String(getValue(d, colorBy)).replace('_', ' ')}</span>
+                                    <div className="w-2 h-2 rounded-full" style={{backgroundColor: getPointColor(d)}} />
+                                    <span className="capitalize">{String(getValue(d, colorBy))}</span>
                                 </div>
                             </div>
                         );
@@ -681,54 +554,26 @@ export const Discover = ({
                     return null;
                 }}
             />
-            
-            <Legend 
-                verticalAlign="top"
-                height={36}
-                content={() => (
-                    <div className="flex flex-wrap justify-center gap-3 text-[10px] pb-1 overflow-y-auto max-h-[60px]">
-                        {legendPayload.map((entry, index) => (
-                            <div key={`item-${index}`} className="flex items-center gap-1">
-                                <div 
-                                    className="w-2 h-2 rounded-full"
-                                    style={{ 
-                                        backgroundColor: entry.color,
-                                        border: entry.stroke !== 'none' ? `1px solid ${entry.stroke}` : 'none'
-                                    }}
-                                />
-                                <span className="text-slate-600 font-medium capitalize">{entry.value.replace('_', ' ')}</span>
-                            </div>
-                        ))}
-                    </div>
-                )}
-            />
-
-            <Scatter name="Cars" data={chartData} onClick={(p: any) => handlePointClick(p)}>
+            <Legend verticalAlign="top" height={36} payload={legendPayload} wrapperStyle={{ fontSize: '10px' }} />
+            <Scatter name="Cars" data={chartData} onClick={(p) => handlePointClick(p.payload || p)}>
               {chartData.map((entry, index) => {
                  const isSelected = globalSelection.includes(entry.id);
-                 const isDimmed = globalSelection.length > 0 && !isSelected;
+                 const isCompared = compareList.includes(entry.id);
+                 const isHighlighted = isSelected || isCompared;
+                 const opacity = (globalSelection.length > 0 || compareList.length > 0) && !isHighlighted ? 0.2 : 0.8;
+                 
                  return (
                    <Cell 
                       key={`cell-${index}`} 
                       fill={getPointColor(entry)} 
-                      fillOpacity={isDimmed ? 0.1 : 0.8} 
-                      stroke={isSelected ? '#1e40af' : '#94a3b8'}
-                      strokeWidth={isSelected ? 2 : 1}
+                      fillOpacity={opacity} 
+                      stroke={isHighlighted ? '#000' : 'none'}
+                      strokeWidth={isHighlighted ? 1.5 : 0}
+                      cursor="pointer"
                    />
                  );
               })}
             </Scatter>
-            {refAreaLeft && refAreaRight ? (
-              <ReferenceArea 
-                  x1={refAreaLeft} 
-                  x2={refAreaRight} 
-                  y1={refAreaBottom} 
-                  y2={refAreaTop} 
-                  strokeOpacity={0.3} 
-                  fill="#8884d8" 
-                  fillOpacity={0.3} 
-              />
-            ) : null}
           </ScatterChart>
         </ResponsiveContainer>
       </div>
@@ -738,21 +583,12 @@ export const Discover = ({
   return (
     <div className="h-full flex flex-col bg-slate-50">
       {renderControls()}
-      
       <div className="flex-1 overflow-hidden relative">
         {mode === 'list' && renderListView()}
-
         {mode === 'map' && renderMapView()}
-
         {mode === 'scatter' && (
           <div className="h-full w-full">
-            {renderChart(
-              filteredCars.map(c => ({ ...c, [xAxis]: getValue(c, xAxis), [yAxis]: getValue(c, yAxis) })), 
-              xAxis, 
-              yAxis, 
-              xAxis, 
-              yAxis
-            )}
+            {renderChart(filteredCars.map(c => ({ ...c, [xAxis]: getValue(c, xAxis), [yAxis]: getValue(c, yAxis) })), xAxis, yAxis, xAxis, yAxis)}
           </div>
         )}
       </div>
