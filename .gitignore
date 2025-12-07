@@ -4,3 +4,4 @@
 /ex4_dl_classification/data/
 /ex5_dl_transfer_learning/ckpt/
 /ex5_dl_transfer_learning/data/
+ex1_image_compression/handout/__pycache__/*
