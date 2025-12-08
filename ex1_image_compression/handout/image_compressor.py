@@ -8,7 +8,6 @@ class ImageCompressor:
     """
     def __init__(self):
         """
-        Feel free to add any number of parameters here.
         But be sure to set default values. Those will be used on the evaluation server
         """
         self.dtype = np.float16
@@ -38,13 +37,10 @@ class ImageCompressor:
         """ Codebook contains all information needed for compression/reconstruction """
         if any(x is None for x in [self.mean_flat, self.components]):
             raise RuntimeError("Compressor must be trained before requesting codebook.")
-
-        return np.array([self.mean_flat.astype(self.dtype), self.components.astype(self.dtype)], dtype=object)
+        return np.vstack([self.mean_flat, self.components]).astype(self.dtype)
 
     def train(self, train_images):
         """
-        Training phase of your algorithm - e.g. here you can perform PCA on training data
-        
         Args:
             train_images  ... A list of NumPy arrays.
                               Each array is an image of shape H x W x C, i.e. 96 x 96 x 3
@@ -78,7 +74,7 @@ class ImageReconstructor:
         """ The only information this class may receive is the codebook """
         self.codebook = codebook
         self.mean_flat = codebook[0].astype(np.float32)
-        self.components = codebook[1].astype(np.float32)
+        self.components = codebook[1:].astype(np.float32)
         self.spatial_shape = (96, 96, 3)
 
     def reconstruct(self, test_code):
