@@ -6,7 +6,9 @@ from kmeans import (
     kmeans_predict_idx,
     kNN,
 )
+
 from extract_patches import extract_patches
+
 
 class ImageSegmenter:
     def __init__(
@@ -20,7 +22,10 @@ class ImageSegmenter:
         patch_size=3,
         patch_weight=0.15,
         kmeans_max_iter=100,
-        kmeans_tol=1e-4
+        kmeans_tol=1e-4,
+        use_smoothing=True,
+        smoothing_iters=7, #5
+        smoothing_kernel=7 #5
     ):
         """ Feel free to add any hyper-parameters to the ImageSegmenter.
             
@@ -39,6 +44,9 @@ class ImageSegmenter:
         self.patch_weight = patch_weight
         self.kmeans_max_iter = kmeans_max_iter
         self.kmeans_tol = kmeans_tol
+        self.use_smoothing = use_smoothing
+        self.smoothing_iters = smoothing_iters
+        self.smoothing_kernel = smoothing_kernel
 
         # During evaluation, this will be replaced by a generator with different
         # random seeds. Use this generator, whenever you require random numbers,
@@ -122,7 +130,30 @@ class ImageSegmenter:
         mask_pred[scribble_bg == 255] = False
         mask_pred[scribble_fg == 255] = True
 
+        if self.use_smoothing and self.smoothing_kernel > 1:
+            mask_pred = self._smooth_mask(mask_pred)
+            # Re-impose scribbles after smoothing
+            mask_pred[scribble_bg == 255] = False
+            mask_pred[scribble_fg == 255] = True
+
         return mask_pred
+
+    def _smooth_mask(self, mask):
+        """Apply a small majority filter using neighbor counts to reduce isolated pixels."""
+        kernel = self.smoothing_kernel
+        if kernel % 2 == 0:
+            return mask  # keep unchanged if kernel is even by mistake
+
+        out = mask
+        for _ in range(self.smoothing_iters):
+            neigh_sum = np.zeros_like(out, dtype=np.int32)
+            half = kernel // 2
+            offsets = range(-half, half + 1)
+            for dy in offsets:
+                for dx in offsets:
+                    neigh_sum += np.roll(np.roll(out, dy, axis=0), dx, axis=1)
+            out = neigh_sum >= ((kernel * kernel) // 2 + 1)
+        return out
 
     def segment_image(self, sample_dd):
         """ Feel free to add other methods """

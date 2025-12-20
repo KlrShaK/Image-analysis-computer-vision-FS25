@@ -19,7 +19,7 @@ def kmeans_fit(data, k, rng, n_iter=500, tol=1.e-4):
     """
     data = np.asarray(data, dtype=float)
     N, P = data.shape
-
+    
     # Initialise clusters - use the provided random number generator
     replace_flag = N < k
     centroids = data[rng.choice(N, k, replace=replace_flag)]
@@ -98,38 +98,6 @@ def kNN(data_train, labels_train, data_test, k):
     nn_idx = np.argmin(distances, axis=1)
     return labels_train[nn_idx]
 
-
-# def check_kmeans(kmeans_fit_fn, val_path):
-#     """
-#     Here we provide the centroids, which the baseline code extracts from some
-#     validation images, if all pixels are used to fit the kmeans model with K = 4
-
-#     Args:
-#         kmeans_fit_fn   ... The function fitting the kmeans model
-#         val_path        ... Path to validation images
-#     """
-#     rng = np.random.default_rng(42)
-
-#     # Centroids extracted by baseline code
-#     baseline_centroids = {
-#         "01": np.array(
-#             [
-#                 [0.16238610, 0.11247076, 0.10933815],
-#                 [0.40262015, 0.21376462, 0.20205828],
-#                 [0.78389152, 0.72896065, 0.67760107],
-#                 [0.61716463, 0.54565618, 0.48982236],
-#             ]
-#         ),
-#         "02": np.array(
-#             [
-#                 [0.69273963, 0.62229645, 0.53257027],
-#                 [0.83289038, 0.77508795, 0.70605646],
-#                 [0.20471653, 0.15152188, 0.14564643],
-#                 [0.46541751, 0.39290472, 0.34953259],
-#             ]
-#         ),
-#     }
-
 def check_kmeans(kmeans_fit_fn, val_path):
     """
     Here we provide the centroids, which the baseline code extracts from some
@@ -145,21 +113,22 @@ def check_kmeans(kmeans_fit_fn, val_path):
     baseline_centroids = {
         "01": np.array(
             [
-                [0.16280249, 0.11134844, 0.10853657],
-                [0.39967992, 0.21585965, 0.20279051],
-                [0.78526716, 0.72989798, 0.67762712],
-                [0.61857210, 0.54688075, 0.49287591],
+                [0.16238610, 0.11247076, 0.10933815],
+                [0.40262015, 0.21376462, 0.20205828],
+                [0.78389152, 0.72896065, 0.67760107],
+                [0.61716463, 0.54565618, 0.48982236],
             ]
         ),
         "02": np.array(
             [
-                [0.69110873, 0.62125490, 0.53331500],
-                [0.83364685, 0.77513072, 0.70440564],
-                [0.20545708, 0.15125980, 0.14535034],
-                [0.46416962, 0.39247356, 0.34935396],
+                [0.69273963, 0.62229645, 0.53257027],
+                [0.83289038, 0.77508795, 0.70605646],
+                [0.20471653, 0.15152188, 0.14564643],
+                [0.46541751, 0.39290472, 0.34953259],
             ]
         ),
     }
+
     # Extract centroids
     for idx in ["01", "02"]:
         sample_dd = load_sample(val_path / idx)
