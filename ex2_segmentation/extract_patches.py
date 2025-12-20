@@ -9,12 +9,17 @@ def extract_patches(img, p):
         patches ... Array of shape H x W x C*p**2, where last dimension holds flattened patches
     """
 
-    #
-    # TO IMPLEMENT
-    #
+    img = np.asarray(img)
+    H, W, C = img.shape
 
-    # For now just repeat image - you should replace this
-    return np.tile(img, (1,p**2))
+    offsets = range(-(p // 2), p // 2 + (p % 2))
+    shifted_imgs = [
+        np.roll(img, shift=(-dy, -dx), axis=(0, 1)) for dy in offsets for dx in offsets
+    ]
+
+    stacked = np.stack(shifted_imgs, axis=-1)  # H x W x C x (p*p)
+    patches = stacked.reshape(H, W, C * p * p)
+    return patches
 
 
 def check_patch_extraction(extract_patches_fn):

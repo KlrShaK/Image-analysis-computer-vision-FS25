@@ -11,14 +11,36 @@ from extract_patches import extract_patches
 
 
 class ImageSegmenter:
-    def __init__(self, mode='kmeans'):
+    def __init__(
+        self,
+        mode='kmeans',
+        k_fg=4,
+        k_bg=7,
+        use_xy=True,
+        xy_weight=0.75,
+        use_patches=False,
+        patch_size=3,
+        patch_weight=0.15,
+        kmeans_max_iter=100,
+        kmeans_tol=1e-4
+    ):
         """ Feel free to add any hyper-parameters to the ImageSegmenter.
             
             But note:
             For the final submission the default hyper-parameteres will be used.
             In particular the segmetation will likely crash, if no defaults are set.
         """
-        self.mode= mode
+        self.mode = mode
+
+        self.k_fg = k_fg
+        self.k_bg = k_bg
+        self.use_xy = use_xy
+        self.xy_weight = xy_weight
+        self.use_patches = use_patches
+        self.patch_size = patch_size
+        self.patch_weight = patch_weight
+        self.kmeans_max_iter = kmeans_max_iter
+        self.kmeans_tol = kmeans_tol
 
         # During evaluation, this will be replaced by a generator with different
         # random seeds. Use this generator, whenever you require random numbers,
@@ -28,15 +50,27 @@ class ImageSegmenter:
     def extract_features_(self, sample_dd):
         """ Extract features from the RGB image """
         
-        img = sample_dd['img']
+        img = sample_dd['img'].astype(float) / 255.0
         H, W, C = img.shape
-        
-        #
-        # TO IMPLEMENT
-        #
 
-        # For now this only extracts intensities
-        return img
+        feat_list = [img]
+
+        if self.use_xy:
+            y_coords, x_coords = np.meshgrid(
+                np.linspace(0.0, 1.0, H),
+                np.linspace(0.0, 1.0, W),
+                indexing="ij"
+            )
+            xy_feat = np.stack([y_coords, x_coords], axis=2) * self.xy_weight
+            feat_list.append(xy_feat)
+
+        if self.use_patches:
+            # Patch features give local context; keep small weight to avoid dominating colour
+            patches = extract_patches(img, self.patch_size) * self.patch_weight
+            feat_list.append(patches)
+
+        features = np.concatenate(feat_list, axis=2)
+        return features.reshape(-1, features.shape[2])
     
     def segment_image_dummy(self, sample_dd):
         return sample_dd['scribble_fg']
@@ -45,13 +79,52 @@ class ImageSegmenter:
         """ Segment images using k means """
         H, W, C = sample_dd['img'].shape
         features = self.extract_features_(sample_dd)
-        
-        #
-        # TO IMPLEMENT
-        #
 
-        # For now return scribble
-        return self.segment_image_dummy(sample_dd)
+        scribble_fg = sample_dd["scribble_fg"]
+        scribble_bg = sample_dd["scribble_bg"]
+
+        if scribble_fg.ndim == 3:
+            scribble_fg = scribble_fg[..., 0]
+        if scribble_bg.ndim == 3:
+            scribble_bg = scribble_bg[..., 0]
+
+        fg_mask = (scribble_fg == 255).reshape(-1)
+        bg_mask = (scribble_bg == 255).reshape(-1)
+
+        # Fallback if scribbles are missing
+        if not fg_mask.any() or not bg_mask.any():
+            base_mask = (scribble_fg == 255)
+            if bg_mask.any():
+                base_mask[scribble_bg == 255] = False
+            return base_mask.astype(bool)
+
+        fg_feats = features[fg_mask]
+        bg_feats = features[bg_mask]
+
+        k_fg = max(1, min(self.k_fg, len(fg_feats)))
+        k_bg = max(1, min(self.k_bg, len(bg_feats)))
+
+        fg_centroids = kmeans_fit(
+            fg_feats, k=k_fg, rng=self.rng, n_iter=self.kmeans_max_iter, tol=self.kmeans_tol
+        )
+        bg_centroids = kmeans_fit(
+            bg_feats, k=k_bg, rng=self.rng, n_iter=self.kmeans_max_iter, tol=self.kmeans_tol
+        )
+
+        train_data = np.vstack([fg_centroids, bg_centroids])
+        train_labels = np.concatenate([
+            np.ones(k_fg, dtype=int),
+            np.zeros(k_bg, dtype=int)
+        ])
+
+        pred_labels = kNN(train_data, train_labels, features, k=1)
+        mask_pred = pred_labels.reshape(H, W).astype(bool)
+
+        # Enforce scribble constraints explicitly
+        mask_pred[scribble_bg == 255] = False
+        mask_pred[scribble_fg == 255] = True
+
+        return mask_pred
 
     def segment_image(self, sample_dd):
         """ Feel free to add other methods """

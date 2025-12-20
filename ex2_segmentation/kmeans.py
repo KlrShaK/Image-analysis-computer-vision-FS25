@@ -17,16 +17,31 @@ def kmeans_fit(data, k, rng, n_iter=500, tol=1.e-4):
     Returns:
         centers   ... Cluster centers. Array of shape k x n_features
     """
+    data = np.asarray(data, dtype=float)
     N, P = data.shape
     
     # Initialise clusters - use the provided random number generator
-    centroids = data[rng.choice(N, k, replace=False)]
-    
-    # Iterate the k-means update steps
-    #
-    # TO IMPLEMENT
-    #
-            
+    replace_flag = N < k
+    centroids = data[rng.choice(N, k, replace=replace_flag)]
+
+    for _ in range(n_iter):
+        distances = compute_distance(data, centroids)
+        labels = np.argmin(distances, axis=1)
+
+        new_centroids = np.zeros_like(centroids)
+        for idx in range(k):
+            cluster_points = data[labels == idx]
+            if len(cluster_points) == 0:
+                # Keep previous centroid if cluster is empty
+                new_centroids[idx] = centroids[idx]
+            else:
+                new_centroids[idx] = cluster_points.mean(axis=0)
+
+        shift = np.linalg.norm(new_centroids - centroids)
+        centroids = new_centroids
+        if shift < tol:
+            break
+
     # Return cluster centers
     return centroids
 
@@ -42,9 +57,12 @@ def compute_distance(data, clusters):
     Returns:
         distances ... n_samples x n_clusters
     """
-    
-    # TO IMPLEMENT
-    return -1
+    data = np.asarray(data, dtype=float)
+    clusters = np.asarray(clusters, dtype=float)
+
+    diff = data[:, None, :] - clusters[None, :, :]
+    distances = np.linalg.norm(diff, axis=2)
+    return distances
 
 
 def kmeans_predict_idx(data, clusters):
@@ -55,8 +73,8 @@ def kmeans_predict_idx(data, clusters):
         data     ... n_samples x n_features
         clusters ... n_clusters x n_features
     """
-    # TO IMPLEMENT
-    return -1
+    distances = compute_distance(data, clusters)
+    return np.argmin(distances, axis=1)
 
 
 def kNN(data_train, labels_train, data_test, k):
@@ -73,9 +91,12 @@ def kNN(data_train, labels_train, data_test, k):
     Returns:
         labels_test   ... n_testing_samples
     """
-    # TO IMPLEMENT
-    return -1
+    if k != 1:
+        raise ValueError("This kNN implementation only supports k = 1.")
 
+    distances = compute_distance(data_test, data_train)
+    nn_idx = np.argmin(distances, axis=1)
+    return labels_train[nn_idx]
 
 def check_kmeans(kmeans_fit_fn, val_path):
     """
