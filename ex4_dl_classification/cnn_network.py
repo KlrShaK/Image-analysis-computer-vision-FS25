@@ -7,28 +7,65 @@ import torch.optim as optim
 
 class CNN(nn.Module):
     """Convolutional Neural Network.
-    
-    We provide a simple network with a Conv layer, followed by pooling,
-    and a fully connected layer. Modify this to test different architectures,
-    and hyperparameters, i.e. different number of layers, kernel size, feature
-    dimensions etc.
-
-    See https://pytorch.org/docs/stable/nn.html for a list of different layers
-    in PyTorch.
     """
 
     def __init__(self):
         """Initialize layers."""
         super().__init__()
-        self.conv1 = nn.Conv2d(3, 6, 5)
-        self.pool = nn.MaxPool2d(8, 8)
-        self.fc1 = nn.Linear(6 * 5 * 5, 6)
+        # Deeper convolutional stack with batch norm and dropout for regularization
+        self.features = nn.Sequential(
+            nn.Conv2d(3, 32, kernel_size=3, padding=1),
+            nn.BatchNorm2d(32),
+            nn.ReLU(inplace=True),
+            nn.Conv2d(32, 32, kernel_size=3, padding=1),
+            nn.BatchNorm2d(32),
+            nn.ReLU(inplace=True),
+            nn.MaxPool2d(kernel_size=2, stride=2),
+            nn.Dropout2d(p=0.05),
+
+            nn.Conv2d(32, 64, kernel_size=3, padding=1),
+            nn.BatchNorm2d(64),
+            nn.ReLU(inplace=True),
+            nn.Conv2d(64, 64, kernel_size=3, padding=1),
+            nn.BatchNorm2d(64),
+            nn.ReLU(inplace=True),
+            nn.MaxPool2d(kernel_size=2, stride=2),
+            nn.Dropout2d(p=0.1),
+
+            nn.Conv2d(64, 128, kernel_size=3, padding=1),
+            nn.BatchNorm2d(128),
+            nn.ReLU(inplace=True),
+            nn.Conv2d(128, 128, kernel_size=3, padding=1),
+            nn.BatchNorm2d(128),
+            nn.ReLU(inplace=True),
+            nn.MaxPool2d(kernel_size=2, stride=2),
+            nn.Dropout2d(p=0.2),
+
+            nn.Conv2d(128, 256, kernel_size=3, padding=1),
+            nn.BatchNorm2d(256),
+            nn.ReLU(inplace=True),
+            nn.Conv2d(256, 256, kernel_size=3, padding=1),
+            nn.BatchNorm2d(256),
+            nn.ReLU(inplace=True),
+            nn.MaxPool2d(kernel_size=2, stride=2),
+            nn.Dropout2d(p=0.25),
+        )
+
+        # Adaptive pooling removes dependence on input spatial size
+        self.global_pool = nn.AdaptiveAvgPool2d((1, 1))
+        self.classifier = nn.Sequential(
+            nn.Linear(256, 128),
+            nn.ReLU(inplace=True),
+            nn.Dropout(p=0.4),
+            nn.Linear(128, 6),
+        )
 
     def forward(self, x):
         """Forward pass of network."""
-        x = self.pool(self.conv1(x))
-        x = torch.flatten(x, 1) # flatten all dimensions except batch
-        x = self.fc1(x)
+        x = self.features(x)
+        x = self.global_pool(x)
+        x = torch.flatten(x, 1)  # flatten all dimensions except batch
+        x = self.classifier(x)
         return x
 
     def write_weights(self, fname):
@@ -40,7 +77,7 @@ class CNN(nn.Module):
         Load weights from file in fname.
         The evaluation server will look for a file called checkpoint.pt
         """
-        ckpt = torch.load(fname, weights_only=True)
+        ckpt = torch.load(fname, map_location="cpu")
         self.load_state_dict(ckpt)
 
 
@@ -50,7 +87,7 @@ def get_loss_function():
     
     See https://pytorch.org/docs/stable/nn.html#loss-functions.
     """
-    return nn.CrossEntropyLoss()
+    return nn.CrossEntropyLoss(label_smoothing=0.05)
 
 
 def get_optimizer(network, lr=0.001, momentum=0.9):
@@ -63,4 +100,5 @@ def get_optimizer(network, lr=0.001, momentum=0.9):
 
     # The fist parameter here specifies the list of parameters that are
     # learnt. In our case, we want to learn all the parameters in the network
-    return optim.SGD(network.parameters(), lr=lr, momentum=momentum)
+    _ = momentum  # kept for API compatibility
+    return optim.AdamW(network.parameters(), lr=lr, weight_decay=1e-4)
